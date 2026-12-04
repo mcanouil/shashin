@@ -4,7 +4,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from shashin.digest import DIGEST_FILE
+from shashin.digest import DIGEST_FILE, write_digest
 from shashin.manifest import Manifest, Shot
 
 MEDIA_SUFFIXES = (".png", ".mp4")
@@ -13,6 +13,34 @@ MEDIA_SUFFIXES = (".png", ".mp4")
 def expected_file(shot: Shot) -> str:
     """Return the file name of a shot: `<name>.png`, or `<name>.mp4` for a video."""
     return f"{shot.name}.{'mp4' if shot.kind == 'video' else 'png'}"
+
+
+def unlisted_media(manifest: Manifest) -> list[str]:
+    """Return the sorted names of the images and videos in the output folder that no shot names."""
+    output = manifest.output
+    if not output.is_dir():
+        return []
+    named = {expected_file(s) for s in manifest.shots}
+    return sorted(
+        file.name
+        for file in output.iterdir()
+        if file.is_file() and file.suffix in MEDIA_SUFFIXES and file.name not in named
+    )
+
+
+def warn_before_owning(manifest: Manifest, unlisted: Sequence[str]) -> None:
+    """Tell the author that the next full run removes media that no shot names.
+
+    Args:
+        manifest: The manifest, whose output folder is about to get `inputs.sha256`.
+        unlisted: The result of `unlisted_media`.
+    """
+    if unlisted:
+        print(
+            f"[shashin] Kept {', '.join(unlisted)} this time. "
+            f"{manifest.output} now holds {DIGEST_FILE}, so shashin owns it "
+            "and the next full run removes them. Move them elsewhere first."
+        )
 
 
 def publish(
@@ -46,12 +74,7 @@ def publish(
     output.mkdir(parents=True, exist_ok=True)
     for shot in shots:
         shutil.move(staging / expected_file(shot), output / expected_file(shot))
-    named = {expected_file(s) for s in manifest.shots}
-    unlisted = sorted(
-        file.name
-        for file in output.iterdir()
-        if file.is_file() and file.suffix in MEDIA_SUFFIXES and file.name not in named
-    )
+    unlisted = unlisted_media(manifest)
     if digest is None:
         if unlisted:
             print(f"[shashin] Partial run: left {', '.join(unlisted)} alone.")
@@ -60,12 +83,8 @@ def publish(
             for name in unlisted:
                 (output / name).unlink()
                 print(f"[shashin] Removed {name}, which no shot names.")
-        elif unlisted:
-            print(
-                f"[shashin] Kept {', '.join(unlisted)} this time. "
-                f"{output} now holds {DIGEST_FILE}, so shashin owns it "
-                "and the next full run removes them. Move them elsewhere first."
-            )
-        (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
+        else:
+            warn_before_owning(manifest, unlisted)
+        write_digest(output, digest)
     count = len(shots)
     print(f"[shashin] {count} file{'' if count == 1 else 's'} in {output}")

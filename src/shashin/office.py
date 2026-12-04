@@ -43,6 +43,20 @@ def require_docker() -> None:
         )
 
 
+def require_docker_daemon() -> None:
+    """Make sure that the `docker` command exists and that its daemon answers.
+
+    Raises:
+        SystemExit: Docker is not installed, or `docker info` fails.
+    """
+    require_docker()
+    if subprocess.run(["docker", "info"], capture_output=True, check=False).returncode:
+        raise SystemExit(
+            "Word and PowerPoint capture needs the Docker daemon, "
+            "and `docker info` failed. Start Docker, then run the capture again."
+        )
+
+
 def ensure_image(version: str) -> None:
     """Build the image of this version from the packaged Dockerfile if it is missing.
 
@@ -50,9 +64,9 @@ def ensure_image(version: str) -> None:
         version: The version of the tool, which is the image tag.
 
     Raises:
-        SystemExit: Docker is missing, or the build fails.
+        SystemExit: Docker is missing or stopped, or the build fails.
     """
-    require_docker()
+    require_docker_daemon()
     tag = image_tag(version)
     found = subprocess.run(
         ["docker", "image", "inspect", tag], capture_output=True, check=False

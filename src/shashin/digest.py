@@ -25,8 +25,12 @@ def _relative(path: Path, root: Path) -> Path:
         ) from None
 
 
-def _require_checkout(root: Path) -> None:
-    """Stop unless `root` is inside a git checkout."""
+def require_checkout(root: Path) -> None:
+    """Stop unless `root` is inside a git checkout.
+
+    Raises:
+        SystemExit: git is missing, or `root` is not inside a checkout.
+    """
     try:
         subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
@@ -47,7 +51,7 @@ def _require_checkout(root: Path) -> None:
 
 def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
     """List the files under `inputs` that git tracks, relative to `root`."""
-    _require_checkout(root)
+    require_checkout(root)
     if not inputs:
         return []
     try:
@@ -112,6 +116,17 @@ def input_digest(manifest: Manifest) -> str:
         digest.update(len(name).to_bytes(8, "big") + name)
         digest.update(len(content).to_bytes(8, "big") + content)
     return digest.hexdigest()
+
+
+def write_digest(output: Path, digest: str) -> None:
+    """Write a digest to `inputs.sha256` in an output folder, which it creates.
+
+    Args:
+        output: The output folder of the manifest.
+        digest: The value of `input_digest`.
+    """
+    output.mkdir(parents=True, exist_ok=True)
+    (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
 
 
 def committed_digest_is_current(manifest: Manifest) -> bool:

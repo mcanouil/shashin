@@ -8,7 +8,13 @@ import pytest
 from PIL import Image
 
 from shashin.manifest import Manifest, Trim, read_manifest
-from shashin.typst import capture_typst, compile_command, expand_fonts, trim
+from shashin.typst import (
+    capture_typst,
+    compile_command,
+    expand_fonts,
+    require_quarto,
+    trim,
+)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "page.typ"
 needs_quarto = pytest.mark.skipif(
@@ -230,3 +236,31 @@ def test_trim_transparent_page_keeps_content(tmp_path: Path) -> None:
     trim(path, Trim(margin=0), page=1)
     with Image.open(path) as cropped:
         assert cropped.height == 40
+
+
+def test_require_quarto_names_the_install_when_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    with pytest.raises(SystemExit, match="not on PATH.*quarto.org"):
+        require_quarto()
+
+
+@pytest.mark.parametrize(
+    ("printed", "passes"),
+    [("1.12.1\n", True), ("99.9.9\n", True), ("1.12.0\n", False), ("", False)],
+)
+def test_require_quarto_checks_the_version(
+    monkeypatch: pytest.MonkeyPatch, printed: str, passes: bool
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _name: "/bin/quarto")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, printed, ""),
+    )
+    if passes:
+        require_quarto()
+    else:
+        with pytest.raises(SystemExit, match="1.12.1 or newer"):
+            require_quarto()

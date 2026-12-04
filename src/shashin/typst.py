@@ -2,6 +2,7 @@
 
 import glob
 import re
+import shutil
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,6 +14,38 @@ from shashin.publish import expected_file
 
 PPI = 110
 FONT_WARNING = re.compile(r"unknown font family:?\s*([^\n]*)")
+QUARTO_MINIMUM = (1, 12, 1)
+QUARTO_VERSION = ".".join(str(part) for part in QUARTO_MINIMUM)
+QUARTO_INSTALL = (
+    f"Install Quarto {QUARTO_VERSION} or newer from "
+    "https://quarto.org/docs/get-started/, then run the command again."
+)
+
+
+def require_quarto() -> None:
+    """Make sure that `quarto` is on `PATH` and is the minimum version or newer.
+
+    Raises:
+        SystemExit: Quarto is missing, older, or prints no version.
+    """
+    found = shutil.which("quarto")
+    if found is None:
+        problem = "`quarto` is not on PATH"
+    else:
+        printed = subprocess.run(
+            [found, "--version"], capture_output=True, text=True, check=False
+        ).stdout.strip()
+        match = re.match(r"(\d+)\.(\d+)\.(\d+)", printed)
+        if match is None:
+            problem = f"{found} --version printed {printed!r}"
+        elif tuple(int(part) for part in match.groups()) < QUARTO_MINIMUM:
+            problem = f"{found} is {printed}"
+        else:
+            return
+    raise SystemExit(
+        f"Typst pages need Quarto {QUARTO_VERSION} or newer, and {problem}. "
+        f"{QUARTO_INSTALL}"
+    )
 
 
 def expand_fonts(manifest: Manifest) -> list[Path]:
@@ -100,8 +133,7 @@ def capture_typst(manifest: Manifest, shots: Sequence[Shot], staging: Path) -> N
             )
         except FileNotFoundError as error:
             raise SystemExit(
-                f"Shot {shot.name}: `quarto` is not installed. "
-                "Install Quarto 1.12.1 or newer and run the capture again."
+                f"Shot {shot.name}: `quarto` is not installed. {QUARTO_INSTALL}"
             ) from error
         log = f"{result.stdout}{result.stderr}"
         missing = FONT_WARNING.search(log)
