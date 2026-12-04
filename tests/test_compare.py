@@ -62,7 +62,7 @@ def test_difference_over_the_share_fails(tmp_path):
     messages = compare_folders(base, cand)
     assert len(messages) == 1
     assert "x.png" in messages[0]
-    assert "0.600%" in messages[0]
+    assert "0.6% of the pixels differ" in messages[0]
 
 
 def test_change_of_16_does_not_count(tmp_path):
@@ -137,3 +137,14 @@ def test_unreadable_image_is_reported_and_others_still_compared(tmp_path):
     assert "a.png" in messages[0]
     assert "Capture again" in messages[0]
     assert "b.png" in messages[1]
+
+
+def test_one_pixel_over_the_tolerance_on_a_large_image_reads_as_larger(tmp_path):
+    base, cand = tmp_path / "base", tmp_path / "cand"
+    base.mkdir()
+    cand.mkdir()
+    size = (1920, 1080)
+    _save(base / "x.png", size=size)
+    _save(cand / "x.png", size=size, changed=10369)
+    (message,) = compare_folders(base, cand)
+    assert "0.500048% of the pixels differ, more than 0.5%" in message

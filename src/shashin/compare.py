@@ -115,7 +115,7 @@ def compare_folders(
                 messages.append(f"{name}: the image size differs. {SAME_BROWSER_HINT}")
             elif result.differing > share:
                 messages.append(
-                    f"{name}: {result.differing:.3%} of the pixels differ, "
-                    f"more than {share:.1%}. {SAME_BROWSER_HINT}"
+                    f"{name}: {result.differing * 100:.6g}% of the pixels differ, "
+                    f"more than {share * 100:.6g}%. {SAME_BROWSER_HINT}"
                 )
     return messages
