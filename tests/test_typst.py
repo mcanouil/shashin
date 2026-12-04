@@ -131,3 +131,36 @@ def test_capture_typst_renders_page_one(tmp_path: Path) -> None:
     capture_typst(manifest, manifest.shots, staging)
     with Image.open(staging / "page.png") as image:
         assert image.size == (round(100 / 25.4 * 110), round(60 / 25.4 * 110))
+
+
+def test_trim_reference_colour_comes_from_the_body(tmp_path: Path) -> None:
+    """A coloured header band does not hide the content of the body."""
+    path = tmp_path / "a.png"
+    image = blank_with_box((20, 100, 40, 120))
+    image.paste((0, 0, 0), (0, 0, 100, 30))
+    image.save(path)
+    trim(path, Trim(margin=0, header=30), page=2)
+    with Image.open(path) as cropped:
+        assert cropped.height == 20
+
+
+def test_trim_bands_larger_than_the_page_fail(tmp_path: Path) -> None:
+    """Bands that leave no body stop with the file name, not a Pillow error."""
+    path = tmp_path / "small.png"
+    blank_with_box((20, 50, 40, 90)).save(path)
+    with pytest.raises(SystemExit, match="small.png"):
+        trim(path, Trim(footer=500), page=1)
+
+
+def test_font_glob_is_recursive(tmp_path: Path) -> None:
+    """`**` matches folders at any depth."""
+    (tmp_path / "assets" / "a" / "b").mkdir(parents=True)
+    manifest = manifest_for(tmp_path, "fonts: [assets/**]\n")
+    assert tmp_path / "assets" / "a" / "b" in expand_fonts(manifest)
+
+
+def test_font_entry_matching_nothing_fails(tmp_path: Path) -> None:
+    """An entry of `fonts` that expands to no folder stops with the entry."""
+    manifest = manifest_for(tmp_path, "fonts: [missing/*]\n")
+    with pytest.raises(SystemExit, match="missing"):
+        expand_fonts(manifest)

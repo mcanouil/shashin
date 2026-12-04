@@ -23,12 +23,23 @@ def expand_fonts(manifest: Manifest) -> list[Path]:
 
     Returns:
         The folders that exist, in sorted order for each entry.
+
+    Raises:
+        SystemExit: An entry matches no folder.
     """
     folders: list[Path] = []
     for pattern in manifest.fonts:
-        folders.extend(
-            Path(match) for match in sorted(glob.glob(pattern)) if Path(match).is_dir()
-        )
+        found = [
+            Path(match)
+            for match in sorted(glob.glob(pattern, recursive=True))
+            if Path(match).is_dir()
+        ]
+        if not found:
+            raise SystemExit(
+                f"{manifest.path}: the `fonts` entry {pattern} matches no folder. "
+                "Fix the path, or remove the entry."
+            )
+        folders.extend(found)
     return folders
 
 
@@ -130,13 +141,19 @@ def trim(path: Path, spec: Trim, page: int) -> None:
         page: The page number. Page 1 has no header band.
 
     Raises:
-        SystemExit: Every pixel between the bands has the colour of the corner.
+        SystemExit: The bands leave no body, or every pixel between them has
+            the colour of the top-left corner of the body.
     """
     header = spec.header if page > 1 else 0
     footer = spec.footer
     with Image.open(path) as image:
+        if header + footer >= image.height:
+            raise SystemExit(
+                f"{path}: a header of {header} and a footer of {footer} pixels "
+                f"leave nothing of a page {image.height} pixels high."
+            )
         rgb = image.convert("RGB")
-        corner = Image.new("RGB", rgb.size, rgb.getpixel((0, 0)))
+        corner = Image.new("RGB", rgb.size, rgb.getpixel((0, header)))
         body = (0, header, rgb.width, rgb.height - footer)
         box = ImageChops.difference(rgb, corner).crop(body).getbbox()
         if box is None:
