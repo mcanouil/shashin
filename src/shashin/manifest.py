@@ -206,6 +206,8 @@ def read_manifest(path: Path) -> Manifest:
         raise SystemExit(
             f"{path}: cannot read the manifest ({error.strerror})."
         ) from error
+    except UnicodeDecodeError as error:
+        raise SystemExit(f"{path}: the manifest is not UTF-8 text.") from error
     except yaml.YAMLError as error:
         raise SystemExit(f"{path}: the manifest is not valid YAML.\n{error}") from error
     if not isinstance(data, dict):

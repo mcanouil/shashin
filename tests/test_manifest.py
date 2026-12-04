@@ -347,3 +347,33 @@ def test_fields_describe_every_key() -> None:
     ):
         assert f"shots.{key}" in names
     assert all(description.endswith(".") for _, description in FIELDS)
+
+
+def test_rejects_file_that_is_not_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "shashin.yml"
+    path.write_bytes(b"version: 1\nbuild: caf\xe9\n")
+    message = fails(path)
+    assert str(path) in message
+    assert "UTF-8" in message
+
+
+def test_rejects_base_path_without_leading_slash(tmp_path: Path) -> None:
+    header = HEADER.replace("shots:", "base-path: quarto\nshots:")
+    assert "`base-path`" in fails(write(tmp_path, VALID_SHOT, header))
+
+
+def test_strips_trailing_slash_of_base_path(tmp_path: Path) -> None:
+    header = HEADER.replace("shots:", "base-path: /x/\nshots:")
+    assert read_manifest(write(tmp_path, VALID_SHOT, header)).base_path == "/x"
+
+
+@pytest.mark.parametrize(
+    "header", ["version: 1\nbuild: _site\noutput: images\n", HEADER]
+)
+def test_rejects_missing_or_empty_shots(tmp_path: Path, header: str) -> None:
+    assert "`shots`" in fails(write(tmp_path, "", header))
+
+
+def test_rejects_document_that_is_not_a_mapping(tmp_path: Path) -> None:
+    path = write(tmp_path, "", "- version: 1\n")
+    assert str(path) in fails(path)
