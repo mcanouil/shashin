@@ -29,20 +29,18 @@ def image_tag(version: str) -> str:
     return f"{IMAGE_NAME}:{version}"
 
 
-def require_docker() -> str:
-    """Return the path of the `docker` command.
+def require_docker() -> None:
+    """Make sure that the `docker` command exists.
 
     Raises:
         SystemExit: Docker is not installed. The message says how to fix it.
     """
-    docker = shutil.which("docker")
-    if docker is None:
+    if shutil.which("docker") is None:
         raise SystemExit(
             "Word and PowerPoint capture needs Docker, and `docker` is not on PATH. "
             "Please install Docker (https://docs.docker.com/get-started/get-docker/) "
             "and start it, then run the capture again."
         )
-    return docker
 
 
 def ensure_image(version: str) -> None:
@@ -54,17 +52,17 @@ def ensure_image(version: str) -> None:
     Raises:
         SystemExit: Docker is missing, or the build fails.
     """
-    docker = require_docker()
+    require_docker()
     tag = image_tag(version)
     found = subprocess.run(
-        [docker, "image", "inspect", tag], capture_output=True, check=False
+        ["docker", "image", "inspect", tag], capture_output=True, check=False
     )
     if found.returncode == 0:
         return
     with as_file(files("shashin").joinpath("docker", "Dockerfile")) as dockerfile:
         built = subprocess.run(
             [
-                docker,
+                "docker",
                 "build",
                 "--tag",
                 tag,
@@ -126,8 +124,8 @@ def convert_to_pdf(source: Path, workdir: Path, version: str) -> Path:
     Raises:
         SystemExit: The conversion fails or makes no PDF.
     """
+    require_docker()
     command = run_command(source, workdir, version)
-    command[0] = require_docker()
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     pdf = workdir / f"{source.stem}.pdf"
     if result.returncode != 0 or not pdf.is_file():
