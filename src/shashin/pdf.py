@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from shashin.manifest import Manifest, Shot
+from shashin.manifest import Manifest, Shot, check_sources
 from shashin.publish import expected_file
 from shashin.typst import PPI, trim
 
@@ -60,15 +60,7 @@ def capture_pdf(manifest: Manifest, shots: Sequence[Shot], staging: Path) -> Non
         SystemExit: A shot is not a PDF shot, a source is missing, or the page
             does not exist. The message names the shot or the file.
     """
-    for shot in shots:
-        if shot.kind != "pdf":
-            raise SystemExit(f"Shot {shot.name}: kind {shot.kind} is not pdf.")
-        source = manifest.build / shot.source
-        if not source.is_file():
-            raise SystemExit(
-                f"Shot {shot.name}: the render did not produce {source}. "
-                "Check the `source` of the shot and render again."
-            )
+    check_sources(manifest, shots, "pdf")
     for shot in shots:
         out = staging / expected_file(shot)
         page = int(shot.target)
