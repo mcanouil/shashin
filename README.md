@@ -105,11 +105,11 @@ shashin never installs a tool.
 
 | Kinds | Tool | Install |
 | --- | --- | --- |
+| All | git, and a checkout of the repository, for the digest. | <https://git-scm.com/downloads>. |
 | `html`, `revealjs`, `video` | A Chromium-based browser. | Set `CHROME_PATH`, or run `uvx --from git+https://github.com/mcanouil/shashin@<tag> playwright install chromium`. |
 | `typst` | Quarto 1.12.1 or newer. | <https://quarto.org/docs/get-started/>. |
 | `docx`, `pptx` | Docker, running. | <https://docs.docker.com/get-started/get-docker/>. |
 | `video` | `ffmpeg` with the H.264 encoder `libx264`. | `brew install ffmpeg`, or the package of your system. |
-| `pdf` | Nothing more. | |
 
 shashin looks for a browser in this order: `--browser`, `CHROME_PATH`, `QUARTO_CHROMIUM`, `google-chrome` and `chromium` on `PATH`, the macOS applications Google Chrome, Chromium, Brave Browser and Microsoft Edge, then the Playwright download.
 Two runs that you compare should use the same browser, so set `CHROME_PATH` in your capture script.

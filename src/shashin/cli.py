@@ -14,17 +14,23 @@ from shashin.digest import (
     DIGEST_FILE,
     committed_digest_is_current,
     input_digest,
+    require_checkout,
     write_digest,
 )
-from shashin.manifest import Kind, Manifest, Shot, check_sources, read_manifest
-from shashin.office import OFFICE_KINDS, capture_office, require_docker
+from shashin.manifest import (
+    WEB_KINDS,
+    Kind,
+    Manifest,
+    Shot,
+    check_sources,
+    read_manifest,
+)
+from shashin.office import OFFICE_KINDS, capture_office, require_docker_daemon
 from shashin.pdf import capture_pdf
-from shashin.publish import publish
+from shashin.publish import publish, unlisted_media, warn_before_owning
 from shashin.typst import capture_typst, require_quarto
 from shashin.video import capture_video, find_ffmpeg
 from shashin.web import PAGE_KINDS, capture_web
-
-BROWSER_KINDS: tuple[Kind, ...] = (*PAGE_KINDS, "video")
 
 
 def missing_prerequisites(kinds: set[Kind], browser: Path | None) -> list[str]:
@@ -39,12 +45,12 @@ def missing_prerequisites(kinds: set[Kind], browser: Path | None) -> list[str]:
         every tool is there.
     """
     checks: list[Callable[[], object]] = []
-    if kinds & set(BROWSER_KINDS):
+    if kinds & set(WEB_KINDS):
         checks.append(lambda: require_chromium(browser))
     if "video" in kinds:
         checks.append(find_ffmpeg)
     if kinds & set(OFFICE_KINDS):
-        checks.append(require_docker)
+        checks.append(require_docker_daemon)
     if "typst" in kinds:
         checks.append(require_quarto)
     messages = []
@@ -72,13 +78,14 @@ def _select(manifest: Manifest, only: Sequence[str] | None) -> tuple[Shot, ...]:
 
 def _browser(kinds: set[Kind], explicit: str | None) -> Path | None:
     """Look for a browser only when a kind needs one."""
-    return find_browser(explicit) if kinds & set(BROWSER_KINDS) else None
+    return find_browser(explicit) if kinds & set(WEB_KINDS) else None
 
 
 def _capture(args: argparse.Namespace) -> int:
-    manifest = read_manifest(Path(args.manifest))
+    read = read_manifest(Path(args.manifest))
+    manifest = read
     if args.build is not None:
-        manifest = replace(manifest, build=Path(args.build).resolve())
+        manifest = replace(read, build=Path(args.build).resolve())
     shots = _select(manifest, args.only)
     check_sources(manifest, shots, *get_args(Kind))
     kinds = {shot.kind for shot in shots}
@@ -86,7 +93,7 @@ def _capture(args: argparse.Namespace) -> int:
     missing = missing_prerequisites(kinds, browser)
     if missing:
         raise SystemExit("\n".join(missing))
-    digest = None if args.only else input_digest(manifest)
+    digest = None if args.only else input_digest(read)
 
     def of_kind(*wanted: Kind) -> list[Shot]:
         return [shot for shot in shots if shot.kind in wanted]
@@ -120,7 +127,10 @@ def _digest(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
-    write_digest(manifest.output, input_digest(manifest))
+    digest = input_digest(manifest)
+    if not file.is_file():
+        warn_before_owning(manifest, unlisted_media(manifest))
+    write_digest(manifest.output, digest)
     print(f"[shashin] Wrote {file}")
     return 0
 
@@ -139,6 +149,10 @@ def _check(args: argparse.Namespace) -> int:
     manifest = read_manifest(Path(args.manifest))
     kinds = {shot.kind for shot in manifest.shots}
     missing = missing_prerequisites(kinds, _browser(kinds, None))
+    try:
+        require_checkout(manifest.root)
+    except SystemExit as error:
+        missing.append(str(error.code))
     for message in missing:
         print(f"missing: {message}")
     if missing:

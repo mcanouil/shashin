@@ -170,10 +170,56 @@ def test_check_names_only_what_the_kinds_need(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A manifest of PDF shots needs no browser, Docker, ffmpeg or Quarto."""
-    manifest = write_manifest(tmp_path)
+    manifest = make_repo(tmp_path)
 
     assert main(["check", str(manifest)]) == 0
     assert "missing" not in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("no_tools")
+def test_check_needs_a_git_checkout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The digest of a full run needs git, so `check` names a missing checkout."""
+    manifest = write_manifest(tmp_path)
+
+    assert main(["check", str(manifest)]) == 1
+    assert "git checkout" in capsys.readouterr().out
+
+
+def test_capture_build_option_keeps_the_digest_of_the_manifest(
+    tmp_path: Path,
+) -> None:
+    """A digest written with `--build` matches the one `digest --check` computes."""
+    git(tmp_path, "init", "-q")
+    manifest = tmp_path / "shashin.yml"
+    manifest.write_text(
+        f"version: 1\nbuild: _site\noutput: images\ninputs: [.]\nshots:\n{PDF_SHOTS}",
+        encoding="utf-8",
+    )
+    make_build(tmp_path / "_site")
+    git(tmp_path, "add", ".")
+    other = make_build(tmp_path / "elsewhere")
+
+    assert main(["capture", str(manifest), "--build", str(other)]) == 0
+    assert main(["digest", str(manifest), "--check"]) == 0
+
+
+def test_digest_warns_before_owning_a_folder_with_other_media(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`digest` gives the same warning as the first full capture in a foreign folder."""
+    manifest = make_repo(tmp_path)
+    output = tmp_path / "images"
+    output.mkdir()
+    (output / "logo.png").write_bytes(b"logo")
+
+    assert main(["digest", str(manifest)]) == 0
+
+    out = capsys.readouterr().out
+    assert "Kept logo.png" in out
+    assert "next full run removes them" in out
+    assert (output / "logo.png").is_file()
 
 
 def test_compare_exit_code_one_on_failure(

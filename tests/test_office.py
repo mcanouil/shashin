@@ -293,7 +293,7 @@ def test_a_shared_document_is_converted_one_time(
 def test_build_announces_itself(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    results = iter([1, 0])
+    results = iter([0, 1, 0])
     monkeypatch.setattr(office.shutil, "which", lambda _name: "/usr/bin/docker")
     monkeypatch.setattr(
         office.subprocess,
@@ -314,6 +314,7 @@ def test_build_failure_names_the_tag_and_repeats_stderr(
 ) -> None:
     results = iter(
         [
+            subprocess.CompletedProcess([], 0, "", ""),
             subprocess.CompletedProcess([], 1, "", ""),
             subprocess.CompletedProcess([], 100, "", "E: Unable to locate package"),
         ]
@@ -400,3 +401,16 @@ def test_pptx_slides_to_png(tmp_path: Path, office_image: str) -> None:
             sizes[name] = image.size
     assert sizes["one"] == sizes["two"]
     assert sizes["one"][0] > sizes["one"][1] > 100
+
+
+def test_require_docker_daemon_names_a_stopped_daemon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 1, b"", b"down"),
+    )
+    with pytest.raises(SystemExit, match="Start Docker"):
+        office.require_docker_daemon()

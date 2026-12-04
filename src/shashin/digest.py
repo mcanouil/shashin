@@ -25,8 +25,12 @@ def _relative(path: Path, root: Path) -> Path:
         ) from None
 
 
-def _require_checkout(root: Path) -> None:
-    """Stop unless `root` is inside a git checkout."""
+def require_checkout(root: Path) -> None:
+    """Stop unless `root` is inside a git checkout.
+
+    Raises:
+        SystemExit: git is missing, or `root` is not inside a checkout.
+    """
     try:
         subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
@@ -47,7 +51,7 @@ def _require_checkout(root: Path) -> None:
 
 def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
     """List the files under `inputs` that git tracks, relative to `root`."""
-    _require_checkout(root)
+    require_checkout(root)
     if not inputs:
         return []
     try:
