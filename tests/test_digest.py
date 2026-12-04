@@ -167,3 +167,26 @@ def test_digest_frames_each_file(repo: Path) -> None:
     (repo / "docs" / "b").write_bytes(b"")
     git(repo, "add", ".")
     assert input_digest(load(repo)) != joined
+
+
+def test_digest_ignores_a_tracked_build_folder(repo: Path) -> None:
+    """A rendered folder that git tracks does not change the digest."""
+    (repo / "shashin.yml").write_text(
+        MANIFEST.replace("[docs]", "[.]").replace("_site", "docs/site"),
+        encoding="utf-8",
+    )
+    (repo / "docs" / "site").mkdir()
+    page = repo / "docs" / "site" / "index.html"
+    page.write_text("one", encoding="utf-8")
+    git(repo, "add", ".")
+    before = input_digest(load(repo))
+    page.write_text("two", encoding="utf-8")
+    assert input_digest(load(repo)) == before
+
+
+def test_unreadable_committed_digest_is_not_current(repo: Path) -> None:
+    """A corrupted digest file counts as out of date."""
+    manifest = load(repo)
+    manifest.output.mkdir()
+    (manifest.output / "inputs.sha256").write_bytes(b"\xff\xfe")
+    assert not committed_digest_is_current(manifest)

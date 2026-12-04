@@ -5,6 +5,7 @@ Linux, and the same in a clean clone and in a tree that holds rendered output.
 """
 
 import hashlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -72,7 +73,7 @@ def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
             f"(git said: {error.stderr.decode(errors='replace').strip()}). "
             "Fix `inputs` in the manifest, or run `git add` on the files."
         ) from None
-    names = result.stdout.decode("utf-8").split("\0")
+    names = os.fsdecode(result.stdout).split("\0")
     return [Path(name) for name in names if name]
 
 
@@ -86,7 +87,7 @@ def input_digest(manifest: Manifest) -> str:
         The hex digest of the POSIX path, relative to `manifest.root`, and the
         bytes of each tracked file under `manifest.inputs`, plus the manifest
         file itself, sorted by path, each with its length. Files under
-        `manifest.output` never count, so the captures do not change the
+        `manifest.build` and `manifest.output` never count, so the captures do not change the
         digest that they record.
 
     Raises:
@@ -96,12 +97,12 @@ def input_digest(manifest: Manifest) -> str:
     root = manifest.root
     wanted = [_relative(path, root) for path in manifest.inputs]
     manifest_file = _relative(manifest.path, root)
-    output = manifest.output.resolve()
+    skipped = (manifest.output.resolve(), manifest.build.resolve())
     files = {
         file
         for file in _tracked_files(root, wanted)
         if (root / file).is_file()
-        and not (root / file).resolve().is_relative_to(output)
+        and not any((root / file).resolve().is_relative_to(d) for d in skipped)
     }
     files.add(manifest_file)
     digest = hashlib.sha256()
@@ -120,9 +121,17 @@ def committed_digest_is_current(manifest: Manifest) -> bool:
         manifest: The manifest whose output folder holds `inputs.sha256`.
 
     Returns:
-        `False` when the file is missing or differs from the current digest.
+        `False` when the file is missing, unreadable or differs from the
+        current digest.
+
+    Raises:
+        SystemExit: As `input_digest`.
     """
     file = manifest.output / DIGEST_FILE
     if not file.is_file():
         return False
-    return file.read_text(encoding="utf-8").strip() == input_digest(manifest)
+    try:
+        committed = file.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return committed == input_digest(manifest)
