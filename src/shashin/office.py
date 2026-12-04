@@ -59,6 +59,10 @@ def ensure_image(version: str) -> None:
     )
     if found.returncode == 0:
         return
+    print(
+        f"[shashin] Building the Docker image {tag}. "
+        "This takes a few minutes the first time."
+    )
     with as_file(files("shashin").joinpath("docker", "Dockerfile")) as dockerfile:
         built = subprocess.run(
             [
@@ -180,6 +184,11 @@ def capture_office(
                 )
             out = staging / expected_file(shot)
             page = int(shot.target)
-            rasterise_pdf(pdfs[shot.source], page, out)
+            try:
+                rasterise_pdf(pdfs[shot.source], page, out)
+            except SystemExit as error:
+                raise SystemExit(
+                    f"Shot {shot.name} ({shot.source}), page {page}: {error}"
+                ) from error
             if shot.trim is not None:
                 trim(out, shot.trim, page)
