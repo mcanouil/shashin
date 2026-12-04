@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Browser, Page, sync_playwright
 
 from shashin.manifest import Manifest, Shot, Step
 from shashin.publish import expected_file
@@ -193,12 +193,12 @@ def _convert(webm: Path, mp4: Path, offset: float, ffmpeg: Path, shot: Shot) -> 
 
 
 def _record(
-    chromium: object, origin: str, shot: Shot, folder: Path
+    chromium: Browser, origin: str, shot: Shot, folder: Path
 ) -> tuple[Path, float]:
     """Record one shot as WebM, and return the file and the load time in seconds."""
     assert shot.viewport is not None
     width, height = shot.viewport.width, shot.viewport.height
-    context = chromium.new_context(  # type: ignore[attr-defined]
+    context = chromium.new_context(
         viewport={"width": width, "height": height},
         color_scheme=shot.scheme,
         record_video_dir=str(folder),
