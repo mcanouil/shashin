@@ -69,11 +69,14 @@ def test_trim_applies_to_a_pdf_page(tmp_path: Path) -> None:
 
 
 def test_missing_source_fails_before_capture(tmp_path: Path) -> None:
-    manifest = manifest_for(tmp_path, "{name: doc, source: doc.pdf, kind: pdf}")
-    (manifest.build / "doc.pdf").unlink()
+    manifest = manifest_for(
+        tmp_path,
+        "{name: first, source: doc.pdf, kind: pdf}\n"
+        "  - {name: second, source: gone.pdf, kind: pdf}",
+    )
     staging = tmp_path / "staging"
     staging.mkdir()
-    with pytest.raises(SystemExit, match=r"Shot doc: .*doc\.pdf"):
+    with pytest.raises(SystemExit, match=r"Shot second: .*gone\.pdf"):
         capture_pdf(manifest, manifest.shots, staging)
     assert not list(staging.iterdir())
 
