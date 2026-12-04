@@ -177,6 +177,75 @@ def test_run_steps_names_a_selector_that_matches_nothing(
         launched.close()
 
 
+def make_clip(path: Path, ffmpeg: Path, colours: tuple[str, ...]) -> None:
+    """Write a clip with one second of each colour, in order."""
+    command = [str(ffmpeg), "-v", "error", "-y"]
+    for colour in colours:
+        command += ["-f", "lavfi", "-i", f"color=c={colour}:s=64x64:d=1:r=25"]
+    command += [
+        "-filter_complex",
+        f"concat=n={len(colours)}:v=1:a=0",
+        "-pix_fmt",
+        "yuv420p",
+        str(path),
+    ]
+    subprocess.run(command, check=True)
+
+
+def test_start_of_steps_finds_the_end_of_the_marker(
+    tmp_path: Path, ffmpeg: Path
+) -> None:
+    clip = tmp_path / "clip.mp4"
+    make_clip(clip, ffmpeg, ("0xff00ff", "black"))
+    offset = video._start_of_steps(clip, ffmpeg, make_shot(STEPS), tmp_path)
+    assert offset == pytest.approx(1.0, abs=2 / video.PROBE_FPS)
+
+
+def test_start_of_steps_rejects_a_recording_without_the_marker(
+    tmp_path: Path, ffmpeg: Path
+) -> None:
+    clip = tmp_path / "clip.mp4"
+    make_clip(clip, ffmpeg, ("black",))
+    with pytest.raises(SystemExit, match=r"Shot demo.*no frame"):
+        video._start_of_steps(clip, ffmpeg, make_shot(STEPS), tmp_path)
+
+
+def test_start_of_steps_rejects_a_recording_with_only_the_marker(
+    tmp_path: Path, ffmpeg: Path
+) -> None:
+    clip = tmp_path / "clip.mp4"
+    make_clip(clip, ffmpeg, ("0xff00ff",))
+    with pytest.raises(SystemExit, match=r"Shot demo.*no frame"):
+        video._start_of_steps(clip, ffmpeg, make_shot(STEPS), tmp_path)
+
+
+def test_the_last_step_shows_in_the_recording(
+    tmp_path: Path, chromium: Path | None, ffmpeg: Path
+) -> None:
+    build = tmp_path / "build"
+    shutil.copytree(SITE, build)
+    shot = make_shot((Step("click", "#toggle"),))
+    video.capture_video(make_manifest(build), [shot], chromium, tmp_path / "s")
+    frame = tmp_path / "last.png"
+    subprocess.run(
+        [
+            str(ffmpeg),
+            "-v",
+            "error",
+            "-sseof",
+            "-0.1",
+            "-i",
+            str(tmp_path / "s" / "demo.mp4"),
+            "-update",
+            "1",
+            str(frame),
+        ],
+        check=True,
+    )
+    pixel = Image.open(frame).convert("RGB").getpixel((600, 340))
+    assert pixel == pytest.approx((0x65, 0x43, 0x21), abs=12)
+
+
 def test_run_steps_names_an_unknown_key(chromium: Path | None) -> None:
     with serve(SITE, "") as origin, sync_playwright() as pw:
         launched = pw.chromium.launch(

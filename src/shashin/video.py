@@ -26,6 +26,7 @@ MAX_BYTES = 2_000_000
 STEP_TIMEOUT_MS = 30_000
 MARKER_SETTLE_MS = 300
 LEAD_MS = 100
+TRAIL_MS = 300
 PROBE_FPS = 25
 MARKER_SCRIPT = """() => {
   const marker = document.createElement("div");
@@ -36,7 +37,7 @@ MARKER_SCRIPT = """() => {
   return new Promise(resolve =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }"""
-UNMARKER_SCRIPT = 'document.getElementById("shashin-marker").remove()'
+UNMARKER_SCRIPT = 'document.getElementById("shashin-marker")?.remove()'
 DURATION = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
 
 
@@ -209,7 +210,7 @@ def _convert(webm: Path, mp4: Path, offset: float, ffmpeg: Path, shot: Shot) -> 
 def _record(chromium: Browser, origin: str, shot: Shot, folder: Path) -> Path:
     """Record one shot as WebM and return the file.
 
-    A magenta marker covers the page while it loads and settles, and goes
+    The page loads, then a magenta marker covers it for a moment and goes
     away just before the first step, so `_start_of_steps` can find the cut.
     """
     assert shot.viewport is not None
@@ -223,14 +224,22 @@ def _record(chromium: Browser, origin: str, shot: Shot, folder: Path) -> Path:
     try:
         page = context.new_page()
         load_page(page, origin, shot)
-        page.evaluate(MARKER_SCRIPT)
-        page.wait_for_timeout(MARKER_SETTLE_MS)
-        page.evaluate(UNMARKER_SCRIPT)
+        try:
+            page.evaluate(MARKER_SCRIPT)
+            page.wait_for_timeout(MARKER_SETTLE_MS)
+            page.evaluate(UNMARKER_SCRIPT)
+        except PlaywrightError as error:
+            raise SystemExit(
+                f"Shot {shot.name}: the page changed while the recording started: "
+                f"{str(error).splitlines()[0]}. Check that {shot.source} does not "
+                "redirect or reload itself."
+            ) from error
         page.wait_for_timeout(LEAD_MS)
         try:
             run_steps(page, shot.steps)
         except SystemExit as error:
             raise SystemExit(f"Shot {shot.name}: {error}") from error
+        page.wait_for_timeout(TRAIL_MS)
     finally:
         context.close()
     return Path(page.video.path())
