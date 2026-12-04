@@ -64,7 +64,9 @@ def compare_folders(
     channel: int = CHANNEL_TOLERANCE,
     share: float = SHARE_TOLERANCE,
 ) -> list[str]:
-    """Compare the images of two folders.
+    """Compare the PNG images of two folders.
+
+    Other files, such as videos, are ignored.
 
     Args:
         baseline: Folder with the reference images.
@@ -77,9 +79,16 @@ def compare_folders(
         size, or has more differing pixels than the share tolerance.
         The list is empty when both folders match.
     """
+    for folder in (baseline, candidate):
+        if not folder.is_dir():
+            raise SystemExit(f"{folder} is not a folder. Pass two existing folders.")
     names = {p.name for p in baseline.glob("*.png")} | {
         p.name for p in candidate.glob("*.png")
     }
+    if not names:
+        raise SystemExit(
+            f"no .png file found in {baseline} or {candidate}. Run the capture first."
+        )
     messages = []
     for name in sorted(names):
         base, cand = baseline / name, candidate / name
@@ -88,12 +97,18 @@ def compare_folders(
         elif not cand.is_file():
             messages.append(f"{name}: missing from the candidate folder {candidate}.")
         else:
-            result = compare_images(base, cand, channel=channel)
+            try:
+                result = compare_images(base, cand, channel=channel)
+            except OSError as error:
+                messages.append(
+                    f"{name}: cannot read the image ({error}). Capture again."
+                )
+                continue
             if not result.same_size:
                 messages.append(f"{name}: the image size differs. {SAME_BROWSER_HINT}")
             elif result.differing > share:
                 messages.append(
-                    f"{name}: {result.differing:.1%} of the pixels differ, "
+                    f"{name}: {result.differing:.3%} of the pixels differ, "
                     f"more than {share:.1%}. {SAME_BROWSER_HINT}"
                 )
     return messages
