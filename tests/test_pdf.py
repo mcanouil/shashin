@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import pypdfium2 as pdfium
 import pytest
 from PIL import Image
 
@@ -38,13 +39,21 @@ def test_page_out_of_range_fails(tmp_path: Path) -> None:
 
 def test_pdf_with_no_pages_fails(tmp_path: Path) -> None:
     empty = tmp_path / "empty.pdf"
-    empty.write_bytes(
-        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-        b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
-        b"trailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
-    )
-    with pytest.raises(SystemExit, match="empty.pdf"):
+    pdfium.PdfDocument.new().save(empty)
+    with pytest.raises(SystemExit, match=r"empty\.pdf has no pages"):
         rasterise_pdf(empty, 1, tmp_path / "page.png")
+
+
+def test_missing_pdf_fails(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match=r"gone\.pdf"):
+        rasterise_pdf(tmp_path / "gone.pdf", 1, tmp_path / "page.png")
+
+
+def test_unreadable_pdf_fails(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.pdf"
+    broken.write_text("not a pdf", encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"broken\.pdf is not a readable PDF"):
+        rasterise_pdf(broken, 1, tmp_path / "page.png")
 
 
 def test_trim_applies_to_a_pdf_page(tmp_path: Path) -> None:

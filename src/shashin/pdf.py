@@ -10,6 +10,7 @@ from shashin.publish import expected_file
 from shashin.typst import PPI, trim
 
 POINTS_PER_INCH = 72
+PDFIUM_SUCCESS = 0
 
 
 def rasterise_pdf(pdf: Path, page: int, out: Path, ppi: int = PPI) -> None:
@@ -22,11 +23,15 @@ def rasterise_pdf(pdf: Path, page: int, out: Path, ppi: int = PPI) -> None:
         ppi: The pixels for each inch of the page.
 
     Raises:
-        SystemExit: The PDF cannot be read, or it has no page `page`.
+        SystemExit: The PDF is missing, unreadable or empty, or it has no page `page`.
     """
     try:
         document = pdfium.PdfDocument(pdf)
+    except FileNotFoundError as error:
+        raise SystemExit(f"{pdf} does not exist.") from error
     except pdfium.PdfiumError as error:
+        if error.err_code == PDFIUM_SUCCESS:
+            raise SystemExit(f"{pdf} has no pages.") from error
         raise SystemExit(f"{pdf} is not a readable PDF: {error}") from error
     with document:
         count = len(document)
@@ -35,7 +40,10 @@ def rasterise_pdf(pdf: Path, page: int, out: Path, ppi: int = PPI) -> None:
                 f"{pdf} has {count} page(s) and no page {page}. "
                 "Set `target` to a page that exists."
             )
-        image = document[page - 1].render(scale=ppi / POINTS_PER_INCH).to_pil()
+        try:
+            image = document[page - 1].render(scale=ppi / POINTS_PER_INCH).to_pil()
+        except pdfium.PdfiumError as error:
+            raise SystemExit(f"{pdf}, page {page}: {error}") from error
     image.save(out)
 
 
