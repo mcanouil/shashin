@@ -78,9 +78,11 @@ def _load(page: Page, origin: str, shot: Shot) -> None:
                     SCHEME_READY, arg=shot.scheme, timeout=READY_TIMEOUT_MS
                 )
             except PlaywrightTimeoutError:
+                classes = page.evaluate("document.body.className")
                 reason = (
-                    f"the page has no quarto-light or quarto-dark body class, "
-                    f"so the {shot.scheme} scheme never applied"
+                    f"the body class never became quarto-{shot.scheme} "
+                    f"(the body has {classes!r}). Check that the page has "
+                    "the quarto-light and quarto-dark colour schemes"
                 )
     except PlaywrightTimeoutError as error:
         reason = f"the page was not ready in time ({error})"

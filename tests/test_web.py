@@ -2,6 +2,8 @@
 
 import shutil
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
 import pytest
 from PIL import Image
@@ -15,6 +17,7 @@ from shashin.manifest import (
     Shot,
     Viewport,
 )
+from shashin.server import serve
 
 SITE = Path(__file__).parent / "fixtures" / "site"
 
@@ -214,3 +217,22 @@ def test_link_outside_the_prefix_fails(build: Path, chromium: Path | None) -> No
 
     with pytest.raises(SystemExit, match=r"off-prefix.*/style\.css"):
         run(build, chromium, shot, base_path="/prefix")
+
+
+def test_dark_shot_on_a_light_only_page_names_the_light_class(
+    build: Path, chromium: Path | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(web, "READY_TIMEOUT_MS", 500)
+    shot = make_shot("stuck", source="absolute.html", scheme="dark")
+
+    with pytest.raises(SystemExit, match=r"stuck.*'quarto-light'"):
+        run(build, chromium, shot, base_path="/prefix")
+
+
+def test_path_sharing_the_prefix_string_is_not_served(build: Path) -> None:
+    with serve(build, "/prefix") as origin:
+        inside = urlopen(f"{origin}/style.css")
+        assert inside.status == 200
+        with pytest.raises(HTTPError) as error:
+            urlopen(origin.replace("/prefix", "/prefixed") + "/style.css")
+        assert error.value.code == 404
