@@ -152,7 +152,7 @@ def trim(path: Path, spec: Trim, page: int) -> None:
                 f"{path}: a header of {header} and a footer of {footer} pixels "
                 f"leave nothing of a page {image.height} pixels high."
             )
-        rgb = image.convert("RGB")
+        rgb = _flatten(image)
         corner = Image.new("RGB", rgb.size, rgb.getpixel((0, header)))
         body = (0, header, rgb.width, rgb.height - footer)
         box = ImageChops.difference(rgb, corner).crop(body).getbbox()
@@ -168,3 +168,10 @@ def trim(path: Path, spec: Trim, page: int) -> None:
             )
         )
     cropped.save(path)
+
+
+def _flatten(image: Image.Image) -> Image.Image:
+    """Return the image as RGB, with any transparency shown on white."""
+    rgba = image.convert("RGBA")
+    flat = Image.new("RGBA", rgba.size, "white")
+    return Image.alpha_composite(flat, rgba).convert("RGB")

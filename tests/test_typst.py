@@ -211,3 +211,22 @@ def test_missing_quarto_says_how_to_fix(
     fake_run(monkeypatch, error=FileNotFoundError("quarto"))
     with pytest.raises(SystemExit, match="Quarto 1.12.1"):
         capture_typst(manifest, manifest.shots, tmp_path)
+
+
+def test_font_folders_each_get_a_font_path(tmp_path: Path) -> None:
+    """Each font folder becomes one `--font-path`, in order."""
+    folders = [tmp_path / "one", tmp_path / "two"]
+    command = compile_command(tmp_path / "page.typ", 1, tmp_path / "o.png", folders)
+    values = [command[i + 1] for i, c in enumerate(command) if c == "--font-path"]
+    assert values == [str(folder) for folder in folders]
+
+
+def test_trim_transparent_page_keeps_content(tmp_path: Path) -> None:
+    """A page with a transparent background trims to its content."""
+    path = tmp_path / "t.png"
+    image = Image.new("RGBA", (100, 200), (0, 0, 0, 0))
+    image.paste((0, 0, 0, 255), (20, 50, 40, 90))
+    image.save(path)
+    trim(path, Trim(margin=0), page=1)
+    with Image.open(path) as cropped:
+        assert cropped.height == 40
