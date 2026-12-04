@@ -148,7 +148,7 @@ def _compare(args: argparse.Namespace) -> int:
 def _check(args: argparse.Namespace) -> int:
     manifest = read_manifest(Path(args.manifest))
     kinds = {shot.kind for shot in manifest.shots}
-    missing = missing_prerequisites(kinds, _browser(kinds, None))
+    missing = missing_prerequisites(kinds, _browser(kinds, args.browser))
     try:
         require_checkout(manifest.root)
     except SystemExit as error:
@@ -159,6 +159,14 @@ def _check(args: argparse.Namespace) -> int:
         return 1
     print("[shashin] Every prerequisite of the manifest is there.")
     return 0
+
+
+def _add_browser_option(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--browser",
+        metavar="PATH",
+        help="The Chromium-based browser to use, before CHROME_PATH and the search.",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -178,11 +186,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="Capture these shots only. The digest and other files stay as they are.",
     )
-    capture.add_argument(
-        "--browser",
-        metavar="PATH",
-        help="The Chromium-based browser to use, before CHROME_PATH and the search.",
-    )
+    _add_browser_option(capture)
     capture.add_argument(
         "--build",
         metavar="DIR",
@@ -212,6 +216,7 @@ def _parser() -> argparse.ArgumentParser:
         "check", help="List the missing tools that the shots of a manifest need."
     )
     check.add_argument("manifest", help="The YAML manifest.")
+    _add_browser_option(check)
     check.set_defaults(handler=_check)
     return parser
 

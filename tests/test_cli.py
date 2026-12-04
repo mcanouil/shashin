@@ -222,6 +222,23 @@ def test_digest_warns_before_owning_a_folder_with_other_media(
     assert (output / "logo.png").is_file()
 
 
+@pytest.mark.usefixtures("no_tools")
+def test_check_takes_the_browser_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`check --browser` looks at the same browser as `capture --browser`."""
+    monkeypatch.setattr(
+        shashin.cli,
+        "find_browser",
+        lambda explicit: Path(explicit) if explicit else None,
+    )
+    git(tmp_path, "init", "-q")
+    manifest = write_manifest(tmp_path, "  - {name: a, source: a.html, kind: html}\n")
+
+    assert main(["check", str(manifest)]) == 1
+    assert main(["check", str(manifest), "--browser", "/opt/browser"]) == 0
+
+
 def test_compare_exit_code_one_on_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

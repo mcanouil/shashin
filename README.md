@@ -29,8 +29,11 @@ shashin compare images-before images-after
 ```
 
 - `check` lists the tools that the shots of the manifest need and that are missing, with the command to install each one.
+  It takes `--browser` too, so that it looks at the same browser as `capture`.
 - `capture` checks that every rendered file exists, captures the shots, and moves the files into the output folder.
-  A full run also writes `inputs.sha256` and removes the images and videos that no shot names.
+  A full run also writes `inputs.sha256`, which marks the output folder as owned by shashin.
+  In a folder that already held `inputs.sha256`, a full run removes the images and videos that no shot names.
+  The first full run in another folder keeps them and prints a warning, and so does `digest`.
   `--only` captures the named shots and leaves everything else alone.
   `--build` reads the rendered files from another folder.
   `--browser` sets the browser to use.
