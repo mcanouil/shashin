@@ -1,16 +1,10 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["shashin"]
-#
-# [tool.uv.sources]
-# shashin = { path = "../.." }
-# ///
 """Write the generated reference pages of the documentation site.
 
 `reference/commands.qmd` comes from the `argparse` help of the command line.
 `reference/manifest.qmd` comes from `shashin.manifest.FIELDS`.
-Run the script again after a change to either, and commit the pages.
+Run `uv run python docs/_scripts/generate-reference.py` from the repository root
+after a change to either, and commit the pages.
+Do not use `uv run <script>`: it builds a cached copy of shashin that can be stale.
 """
 
 import argparse
