@@ -44,6 +44,10 @@ def compare_images(
 
     Returns:
         The size check and the share of differing pixels.
+
+    Raises:
+        OSError: A file cannot be read or decoded as an image. This includes
+            `PIL.UnidentifiedImageError`.
     """
     with Image.open(baseline) as base, Image.open(candidate) as cand:
         if base.size != cand.size:
@@ -78,6 +82,9 @@ def compare_folders(
         One message for each file that is missing on either side, has another
         size, or has more differing pixels than the share tolerance.
         The list is empty when both folders match.
+
+    Raises:
+        SystemExit: A folder does not exist, or neither folder holds a `.png` file.
     """
     for folder in (baseline, candidate):
         if not folder.is_dir():
