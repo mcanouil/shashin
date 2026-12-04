@@ -99,3 +99,12 @@ It exits with code 1 when an input changed and the images were not captured agai
 An output folder that holds `inputs.sha256` belongs to Shashin.
 A full run removes the images and the videos in it that no shot names.
 The first full run in a folder that has no `inputs.sha256` keeps them and prints a warning.
+
+`shashin digest` prints the same warning on its first run in a folder that has no `inputs.sha256`.
+
+## Comparing two runs
+
+`shashin compare <baseline> <candidate>` compares the PNG images of two folders.
+It reports an image that is missing on either side, an image whose size differs, and an image in which more than 0.5% of the pixels differ by more than 16 out of 255 in any colour channel.
+It exits with code 1 when it reports anything, and prints that the images match otherwise.
+Use it to check that a new version of Shashin, or a new browser, gives the same images.

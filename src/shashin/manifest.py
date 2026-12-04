@@ -110,7 +110,7 @@ FIELDS: tuple[tuple[str, str], ...] = (
         "base-path",
         (
             "The URL prefix under which the build folder is served, for example "
-            "`/quarto-atelier`. The default is empty."
+            "`/my-site`. The default is empty."
         ),
     ),
     (
