@@ -16,7 +16,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from shashin.manifest import Manifest, Shot, Step
+from shashin.manifest import Manifest, Shot, Step, check_sources
 from shashin.publish import expected_file
 from shashin.server import serve
 from shashin.web import load_page
@@ -117,39 +117,40 @@ def run_steps(
         timeout_ms: How long a click waits for its element.
 
     Raises:
-        SystemExit: A click selector matches no element, or more than one.
+        SystemExit: A step fails, for example a click selector that matches
+            no element, or a key name that Playwright does not know.
     """
     for step in steps:
-        if step.action == "click":
-            try:
+        try:
+            if step.action == "click":
                 page.locator(str(step.value)).click(timeout=timeout_ms)
-            except PlaywrightError as error:
-                raise SystemExit(
-                    f"The click on {step.value!r} failed: "
-                    f"{str(error).splitlines()[0]}. "
-                    "Check that the selector matches exactly one element."
-                ) from error
-        elif step.action == "press":
-            page.keyboard.press(str(step.value))
-        elif step.action == "scroll":
-            page.evaluate("distance => window.scrollBy(0, distance)", step.value)
-        else:
-            page.wait_for_timeout(int(step.value))
+            elif step.action == "press":
+                page.keyboard.press(str(step.value))
+            elif step.action == "scroll":
+                page.evaluate("distance => window.scrollBy(0, distance)", step.value)
+            else:
+                page.wait_for_timeout(int(step.value))
+        except PlaywrightError as error:
+            hint = (
+                " Check that the selector matches exactly one element."
+                if step.action == "click"
+                else " Check the key name, for example Enter, not enter."
+                if step.action == "press"
+                else ""
+            )
+            raise SystemExit(
+                f"The {step.action} step {step.value!r} failed: "
+                f"{str(error).splitlines()[0]}.{hint}"
+            ) from error
 
 
 def _check_shots(manifest: Manifest, shots: Sequence[Shot]) -> None:
     """Stop before any recording when a shot is not a video or cannot play."""
+    check_sources(manifest, shots, "video")
     for shot in shots:
-        if shot.kind != "video" or shot.viewport is None:
+        if shot.viewport is None:
             raise SystemExit(
-                f"Shot {shot.name}: the kind {shot.kind} is not recorded as a "
-                "screencast. Use the video kind."
-            )
-        path = manifest.build / shot.source
-        if not path.is_file():
-            raise SystemExit(
-                f"Shot {shot.name}: {path} does not exist. "
-                "Render the site first, or fix the source of the shot."
+                f"Shot {shot.name}: a video needs a viewport. Add a viewport to the shot."
             )
         if not shot.steps:
             raise SystemExit(
@@ -205,8 +206,8 @@ def _record(
         record_video_size={"width": width, "height": height},
     )
     try:
-        started = time.monotonic()
         page = context.new_page()
+        started = time.monotonic()
         load_page(page, origin, shot)
         offset = time.monotonic() - started
         try:

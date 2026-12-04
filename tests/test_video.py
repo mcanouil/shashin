@@ -177,6 +177,18 @@ def test_run_steps_names_a_selector_that_matches_nothing(
         launched.close()
 
 
+def test_run_steps_names_an_unknown_key(chromium: Path | None) -> None:
+    with serve(SITE, "") as origin, sync_playwright() as pw:
+        launched = pw.chromium.launch(
+            executable_path=str(chromium) if chromium else None
+        )
+        page = launched.new_page()
+        page.goto(f"{origin}/video.html")
+        with pytest.raises(SystemExit, match=r"press step 'enter'.*Enter"):
+            video.run_steps(page, (Step("press", "enter"),))
+        launched.close()
+
+
 def test_recording_starts_at_the_first_step(recorded: Path, ffmpeg: Path) -> None:
     frame = recorded.parent / "first.png"
     subprocess.run(
@@ -185,6 +197,33 @@ def test_recording_starts_at_the_first_step(recorded: Path, ffmpeg: Path) -> Non
     )
     red, green, blue = Image.open(frame).convert("RGB").getpixel((600, 340))
     assert (red, green, blue) == pytest.approx((0x12, 0x34, 0x56), abs=12)
+
+
+def test_convert_cuts_the_start(tmp_path: Path, ffmpeg: Path) -> None:
+    source = tmp_path / "source.mp4"
+    subprocess.run(
+        [
+            str(ffmpeg),
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=64x64:d=6:r=10",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(source),
+        ],
+        check=True,
+    )
+    whole, cut = tmp_path / "whole.mp4", tmp_path / "cut.mp4"
+    shot = make_shot(STEPS)
+    video._convert(source, whole, 0, ffmpeg, shot)
+    video._convert(source, cut, 2, ffmpeg, shot)
+    difference = video.duration(whole, ffmpeg) - video.duration(cut, ffmpeg)
+    assert difference == pytest.approx(2, abs=0.3)
 
 
 def test_video_size_matches_the_viewport(recorded: Path, ffmpeg: Path) -> None:
