@@ -52,6 +52,19 @@ def test_publish_only_run_keeps_digest_and_orphans(
     assert "orphan.png" in capsys.readouterr().out
 
 
+def test_partial_run_names_only_unlisted_files(
+    manifest: Manifest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file that another shot names is not reported as left alone."""
+    manifest.output.mkdir()
+    (manifest.output / "b.png").write_bytes(b"old")
+    shots = manifest.shots[:1]
+    publish(stage(tmp_path, shots), manifest, shots, None)
+    out = capsys.readouterr().out
+    assert "left" not in out
+    assert "1 file in" in out
+
+
 def test_publish_full_run_removes_orphans(manifest: Manifest, tmp_path: Path) -> None:
     """A full run in a folder that shashin owns removes unlisted media."""
     output = manifest.output
@@ -90,3 +103,16 @@ def test_publish_fails_on_missing_file(manifest: Manifest, tmp_path: Path) -> No
     with pytest.raises(SystemExit, match="b"):
         publish(staging, manifest, manifest.shots[:2], None)
     assert not (manifest.output / "a.png").exists()
+
+
+def test_second_full_run_removes_what_the_first_one_kept(
+    manifest: Manifest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The first full run warns that the folder is adopted."""
+    manifest.output.mkdir()
+    (manifest.output / "logo.png").write_bytes(b"mine")
+    publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
+    assert "next full run removes" in capsys.readouterr().out
+    (tmp_path / "staging").rmdir()
+    publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
+    assert not (manifest.output / "logo.png").exists()

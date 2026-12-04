@@ -46,20 +46,15 @@ def publish(
     output.mkdir(parents=True, exist_ok=True)
     for shot in shots:
         shutil.move(staging / expected_file(shot), output / expected_file(shot))
-    kept_for = {
-        expected_file(s) for s in (manifest.shots if digest is not None else shots)
-    }
+    named = {expected_file(s) for s in manifest.shots}
     unlisted = sorted(
         file.name
         for file in output.iterdir()
-        if file.suffix in MEDIA_SUFFIXES and file.name not in kept_for
+        if file.suffix in MEDIA_SUFFIXES and file.name not in named
     )
     if digest is None:
         if unlisted:
-            print(
-                f"[shashin] Partial run: kept {', '.join(unlisted)} "
-                f"and the digest in {output}."
-            )
+            print(f"[shashin] Partial run: left {', '.join(unlisted)} alone.")
     else:
         if owned:
             for name in unlisted:
@@ -67,8 +62,10 @@ def publish(
                 print(f"[shashin] Removed {name}, which no shot names.")
         elif unlisted:
             print(
-                f"[shashin] Kept {', '.join(unlisted)}: {output} has no "
-                f"{DIGEST_FILE}, so shashin does not own it."
+                f"[shashin] Kept {', '.join(unlisted)} this time. "
+                f"{output} now holds {DIGEST_FILE}, so shashin owns it "
+                "and the next full run removes them. Move them elsewhere first."
             )
         (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
-    print(f"[shashin] {len(shots)} files in {output}")
+    count = len(shots)
+    print(f"[shashin] {count} file{'' if count == 1 else 's'} in {output}")

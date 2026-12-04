@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -108,12 +109,21 @@ def test_digest_changes_with_the_manifest(repo: Path) -> None:
     assert input_digest(load(repo)) != before
 
 
-def test_digest_rejects_input_outside_root(repo: Path) -> None:
-    """An input outside the root stops with its path."""
+def test_digest_rejects_manifest_outside_root(repo: Path) -> None:
+    """A manifest outside the root stops with its path."""
+    manifest = replace(load(repo), root=repo / "docs", inputs=())
+    with pytest.raises(SystemExit, match="outside"):
+        input_digest(manifest)
+
+
+def test_digest_rejects_input_that_git_does_not_track(repo: Path) -> None:
+    """An input that matches no tracked file stops with a message."""
     (repo / "shashin.yml").write_text(
-        MANIFEST.replace("[docs]", "[../elsewhere]"), encoding="utf-8"
+        MANIFEST.replace("[docs]", "[content]"), encoding="utf-8"
     )
-    with pytest.raises(SystemExit, match="elsewhere"):
+    (repo / "content").mkdir()
+    (repo / "content" / "a.qmd").write_text("a", encoding="utf-8")
+    with pytest.raises(SystemExit, match="content"):
         input_digest(load(repo))
 
 

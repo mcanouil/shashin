@@ -24,23 +24,11 @@ def _relative(path: Path, root: Path) -> Path:
         ) from None
 
 
-def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
-    """List the files under `inputs` that git tracks, relative to `root`."""
-    if not inputs:
-        return []
+def _require_checkout(root: Path) -> None:
+    """Stop unless `root` is inside a git checkout."""
     try:
-        result = subprocess.run(
-            [
-                "git",
-                "--literal-pathspecs",
-                "-C",
-                str(root),
-                "ls-files",
-                "-z",
-                "--cached",
-                "--",
-                *(path.as_posix() for path in inputs),
-            ],
+        subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
             capture_output=True,
             check=True,
         )
@@ -53,6 +41,36 @@ def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
             f"The input digest needs a git checkout, and {root} is not inside one "
             f"(git said: {error.stderr.decode(errors='replace').strip()}). "
             "Run the command in a clone of the repository."
+        ) from None
+
+
+def _tracked_files(root: Path, inputs: list[Path]) -> list[Path]:
+    """List the files under `inputs` that git tracks, relative to `root`."""
+    _require_checkout(root)
+    if not inputs:
+        return []
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "--literal-pathspecs",
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--error-unmatch",
+                "--",
+                *(path.as_posix() for path in inputs),
+            ],
+            capture_output=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(
+            "An input matches no file that git tracks "
+            f"(git said: {error.stderr.decode(errors='replace').strip()}). "
+            "Fix `inputs` in the manifest, or run `git add` on the files."
         ) from None
     names = result.stdout.decode("utf-8").split("\0")
     return [Path(name) for name in names if name]
