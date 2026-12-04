@@ -66,3 +66,19 @@ def test_trim_applies_to_a_pdf_page(tmp_path: Path) -> None:
     capture_pdf(manifest, manifest.shots, staging)
     with Image.open(staging / "doc.png") as image:
         assert image.size == (220, 56)
+
+
+def test_missing_source_fails_before_capture(tmp_path: Path) -> None:
+    manifest = manifest_for(tmp_path, "{name: doc, source: doc.pdf, kind: pdf}")
+    (manifest.build / "doc.pdf").unlink()
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    with pytest.raises(SystemExit, match=r"Shot doc: .*doc\.pdf"):
+        capture_pdf(manifest, manifest.shots, staging)
+    assert not list(staging.iterdir())
+
+
+def test_non_pdf_shot_fails(tmp_path: Path) -> None:
+    manifest = manifest_for(tmp_path, "{name: doc, source: doc.pdf, kind: typst}")
+    with pytest.raises(SystemExit, match="Shot doc: kind typst is not pdf"):
+        capture_pdf(manifest, manifest.shots, tmp_path)
