@@ -142,13 +142,14 @@ def test_defaults_of_optional_top_keys(tmp_path: Path) -> None:
     assert manifest.inputs == ()
 
 
-@pytest.mark.parametrize("name", ["page.png", "docs/page", "docs\\page"])
+@pytest.mark.parametrize("name", ["page.png", "report-v1.2", "docs/page", "docs\\page"])
 def test_names_have_no_extension_or_slash(tmp_path: Path, name: str) -> None:
     message = fails(
         write(tmp_path, f"  - {{name: '{name}', source: a.html, kind: html}}\n")
     )
     assert name in message
     assert "`name`" in message
+    assert "no dot and no slash" in message
 
 
 def test_rejects_unknown_kind(tmp_path: Path) -> None:
@@ -377,3 +378,15 @@ def test_rejects_missing_or_empty_shots(tmp_path: Path, header: str) -> None:
 def test_rejects_document_that_is_not_a_mapping(tmp_path: Path) -> None:
     path = write(tmp_path, "", "- version: 1\n")
     assert str(path) in fails(path)
+
+
+def test_rejects_names_that_differ_only_in_case(tmp_path: Path) -> None:
+    message = fails(
+        write(
+            tmp_path,
+            "  - {name: Page, source: a.html, kind: html}\n"
+            "  - {name: page, source: b.html, kind: html}\n",
+        )
+    )
+    assert "Page" in message
+    assert "page" in message

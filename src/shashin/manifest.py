@@ -112,20 +112,26 @@ FIELDS: tuple[tuple[str, str], ...] = (
             "`/quarto-atelier`. The default is empty."
         ),
     ),
-    ("fonts", "The font folders or globs for Typst pages. The default is empty."),
+    (
+        "fonts",
+        (
+            "The font folders or globs for Typst pages, relative to the manifest folder. "
+            "The default is empty."
+        ),
+    ),
     (
         "inputs",
         (
-            "The files and folders under `root` whose git-tracked files make the "
-            "input digest. The default is empty."
+            "The files and folders, relative to the manifest folder and inside `root`, "
+            "whose git-tracked files make the input digest. The default is empty."
         ),
     ),
     ("shots", "The list of shots. Each shot makes one file."),
     (
         "shots.name",
         (
-            "The file name of the shot, with no extension and no slash. "
-            "It is required and unique."
+            "The file name of the shot, with no extension, so no dot and no slash. "
+            "It is required and unique, ignoring case."
         ),
     ),
     ("shots.source", "The rendered file, relative to `build`. It is required."),
@@ -242,15 +248,16 @@ def read_manifest(path: Path) -> Manifest:
             f"{where}: field `shots` must be a list with at least one shot."
         )
     shots: list[Shot] = []
-    names: set[str] = set()
+    names: dict[str, str] = {}
     for number, entry in enumerate(entries, start=1):
         shot = _read_shot(entry, f"{where}, shot {number}")
-        if shot.name in names:
+        key = shot.name.casefold()
+        if key in names:
             raise SystemExit(
                 f"{where}, shot {number} ({shot.name}): field `name`: "
-                f"the name {shot.name} is already used."
+                f"the name {names[key]} is already used, and file names ignore case."
             )
-        names.add(shot.name)
+        names[key] = shot.name
         shots.append(shot)
 
     return Manifest(path, root, build, output, base_path, fonts, inputs, tuple(shots))
@@ -265,9 +272,9 @@ def _read_shot(entry: Any, where: str) -> Shot:
     _check_keys(entry, SHOT_KEYS, where)
 
     name = _text(entry, "name", where)
-    if "/" in name or "\\" in name or Path(name).suffix:
+    if any(character in name for character in "./\\"):
         raise SystemExit(
-            f"{where}: field `name` {name!r} must have no extension and no slash."
+            f"{where}: field `name` {name!r} must have no dot and no slash."
         )
     source = _text(entry, "source", where)
     kind = _text(entry, "kind", where)
