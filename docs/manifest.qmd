@@ -83,7 +83,8 @@ inputs:
   - samples
 ```
 
-Untracked and ignored files never count, so the rendered site does not change the digest.
+The manifest file itself is always part of the digest, so a change to it needs a new capture.
+Untracked and ignored files under `inputs` never count, so the rendered site does not change the digest.
 In CI, run `shashin digest shashin.yml --check`.
 It exits with code 1 when an input changed and the images were not captured again.
 

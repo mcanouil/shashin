@@ -177,6 +177,13 @@ def _add_browser_option(command: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the parser of the command line.
+
+    Returns:
+        A new top-level parser with one subparser for each command, each with
+        its handler attached. The reference generator of the documentation site
+        reads the commands from it.
+    """
     parser = argparse.ArgumentParser(
         prog="shashin",
         description="Capture rendered documents and pages as images and screencasts.",
