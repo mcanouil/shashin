@@ -1,0 +1,222 @@
+"""Tests for the screencast capture."""
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+from shashin import browser, video
+from shashin.manifest import Manifest, Shot, Step, Viewport
+from shashin.server import serve
+
+SITE = Path(__file__).parent / "fixtures" / "site"
+VIEWPORT = Viewport(640, 360)
+
+
+@pytest.fixture(scope="module")
+def chromium() -> Path | None:
+    """Return the browser of this machine, or skip when there is none."""
+    found = browser.find_browser(None)
+    if found is None and not browser.playwright_chromium_installed():
+        pytest.skip("No Chromium-based browser is available.")
+    return found
+
+
+@pytest.fixture(scope="module")
+def ffmpeg() -> Path:
+    """Return a usable ffmpeg, or skip when there is none."""
+    try:
+        return video.find_ffmpeg()
+    except SystemExit:
+        pytest.skip("No ffmpeg with an H.264 encoder is available.")
+
+
+def make_manifest(build: Path) -> Manifest:
+    """Return a manifest whose build folder is the given folder."""
+    return Manifest(
+        path=build.parent / "shashin.yml",
+        root=build.parent,
+        build=build,
+        output=build.parent / "out",
+        base_path="",
+        fonts=(),
+        inputs=(),
+        shots=(),
+    )
+
+
+def make_shot(steps: tuple[Step, ...], name: str = "demo") -> Shot:
+    """Return a video shot of the fixture page."""
+    return Shot(name, "video.html", "video", "page", "light", VIEWPORT, None, steps)
+
+
+STEPS = (
+    Step("click", "#toggle"),
+    Step("wait", 300),
+    Step("scroll", 200),
+    Step("wait", 300),
+)
+
+
+@pytest.fixture(scope="module")
+def recorded(
+    tmp_path_factory: pytest.TempPathFactory, chromium: Path | None, ffmpeg: Path
+) -> Path:
+    """Record the fixture page once and return the staged MP4."""
+    root = tmp_path_factory.mktemp("recorded")
+    build = root / "build"
+    shutil.copytree(SITE, build)
+    staging = root / "staging"
+    shot = make_shot(STEPS)
+    video.capture_video(make_manifest(build), [shot], chromium, staging)
+    return staging / "demo.mp4"
+
+
+def fake_ffmpeg(directory: Path, encoders: str) -> Path:
+    """Write a script that answers `-encoders` with the given text."""
+    script = directory / "ffmpeg"
+    script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{encoders}\nEOF\n")
+    script.chmod(0o755)
+    return script
+
+
+def test_check_limits_rejects_big_file(tmp_path: Path) -> None:
+    mp4 = tmp_path / "big.mp4"
+    mp4.write_bytes(b"0" * (video.MAX_BYTES + 1))
+    with pytest.raises(SystemExit, match=r"Shot demo.*2 MB"):
+        video.check_limits(mp4, make_shot(()), Path("ffmpeg"))
+
+
+def test_check_limits_rejects_long_video(tmp_path: Path, ffmpeg: Path) -> None:
+    mp4 = tmp_path / "long.mp4"
+    subprocess.run(
+        [
+            str(ffmpeg),
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=64x64:d=16:r=1",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(mp4),
+        ],
+        check=True,
+    )
+    with pytest.raises(SystemExit, match=r"Shot demo.*15 seconds"):
+        video.check_limits(mp4, make_shot(()), ffmpeg)
+
+
+def test_duration_parses_the_ffmpeg_banner() -> None:
+    banner = "  Duration: 00:01:02.50, start: 0.000000, bitrate: 120 kb/s"
+    assert video.parse_duration(banner) == pytest.approx(62.5)
+    with pytest.raises(SystemExit, match="Duration"):
+        video.parse_duration("no duration here")
+
+
+def test_missing_ffmpeg_message_names_the_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(video.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit, match="brew install ffmpeg"):
+        video.find_ffmpeg()
+
+
+def test_ffmpeg_without_h264_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = fake_ffmpeg(tmp_path, " V....D mpeg4   MPEG-4 part 2")
+    monkeypatch.setattr(video.shutil, "which", lambda name: str(script))
+    with pytest.raises(SystemExit, match="libx264"):
+        video.find_ffmpeg()
+
+
+def test_run_steps_clicks_and_scrolls(chromium: Path | None) -> None:
+    with (
+        serve(SITE, "") as origin,
+        sync_playwright() as pw,
+    ):
+        launched = pw.chromium.launch(
+            executable_path=str(chromium) if chromium else None
+        )
+        page = launched.new_page(viewport={"width": 640, "height": 360})
+        page.goto(f"{origin}/video.html")
+        video.run_steps(
+            page,
+            (
+                Step("click", "#toggle"),
+                Step("press", "Shift"),
+                Step("scroll", 300),
+                Step("wait", 50),
+            ),
+        )
+        assert page.evaluate("document.body.dataset.clicked") == "yes"
+        assert page.evaluate("document.body.dataset.key") == "Shift"
+        assert page.evaluate("window.scrollY") == 300
+        launched.close()
+
+
+def test_run_steps_names_a_selector_that_matches_nothing(
+    chromium: Path | None,
+) -> None:
+    with serve(SITE, "") as origin, sync_playwright() as pw:
+        launched = pw.chromium.launch(
+            executable_path=str(chromium) if chromium else None
+        )
+        page = launched.new_page()
+        page.goto(f"{origin}/video.html")
+        with pytest.raises(SystemExit, match="#missing"):
+            video.run_steps(page, (Step("click", "#missing"),), timeout_ms=500)
+        launched.close()
+
+
+def test_recording_starts_at_the_first_step(recorded: Path, ffmpeg: Path) -> None:
+    frame = recorded.parent / "first.png"
+    subprocess.run(
+        [str(ffmpeg), "-v", "error", "-i", str(recorded), "-frames:v", "1", str(frame)],
+        check=True,
+    )
+    red, green, blue = Image.open(frame).convert("RGB").getpixel((600, 340))
+    assert (red, green, blue) == pytest.approx((0x12, 0x34, 0x56), abs=12)
+
+
+def test_video_size_matches_the_viewport(recorded: Path, ffmpeg: Path) -> None:
+    banner = subprocess.run(
+        [str(ffmpeg), "-hide_banner", "-i", str(recorded)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stderr
+    assert re.search(r"Video: h264.*\b640x360\b", banner)
+    assert "Audio:" not in banner
+
+
+def test_capture_video_writes_a_video_within_the_limits(
+    recorded: Path, ffmpeg: Path
+) -> None:
+    assert recorded.is_file()
+    video.check_limits(recorded, make_shot(()), ffmpeg)
+    assert 0.5 < video.duration(recorded, ffmpeg) < 5
+
+
+def test_capture_video_needs_a_step(tmp_path: Path, ffmpeg: Path) -> None:
+    build = tmp_path / "build"
+    shutil.copytree(SITE, build)
+    with pytest.raises(SystemExit, match=r"Shot demo.*step"):
+        video.capture_video(make_manifest(build), [make_shot(())], None, tmp_path / "s")
+
+
+def test_capture_video_checks_the_source_first(tmp_path: Path, ffmpeg: Path) -> None:
+    build = tmp_path / "build"
+    build.mkdir()
+    with pytest.raises(SystemExit, match=r"Shot demo.*video.html"):
+        video.capture_video(
+            make_manifest(build), [make_shot(STEPS)], None, tmp_path / "s"
+        )
