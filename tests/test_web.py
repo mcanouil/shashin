@@ -236,3 +236,12 @@ def test_path_sharing_the_prefix_string_is_not_served(build: Path) -> None:
         with pytest.raises(HTTPError) as error:
             urlopen(origin.replace("/prefix", "/prefixed") + "/style.css")
         assert error.value.code == 404
+
+
+def test_a_kind_that_is_not_a_web_kind_is_rejected(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot("clip", kind="video")
+
+    with pytest.raises(SystemExit, match=r"clip.*video"):
+        run(build, chromium, shot)

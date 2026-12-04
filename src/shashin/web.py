@@ -11,6 +11,7 @@ from shashin.manifest import Manifest, Shot
 from shashin.publish import expected_file
 from shashin.server import serve
 
+PAGE_KINDS = ("html", "revealjs")
 READY_TIMEOUT_MS = 30_000
 SLIDE_TIMEOUT_MS = 1_000
 DECK_READY = "() => window.Reveal !== undefined && window.Reveal.isReady()"
@@ -47,9 +48,14 @@ def _watch_failures(page: Page, origin: str) -> list[str]:
     return failures
 
 
-def _check_sources(manifest: Manifest, shots: Sequence[Shot]) -> None:
-    """Stop before any capture when a rendered file is missing."""
+def _check_shots(manifest: Manifest, shots: Sequence[Shot]) -> None:
+    """Stop before any capture when a shot is not a page or a rendered file is missing."""
     for shot in shots:
+        if shot.kind not in PAGE_KINDS or shot.viewport is None:
+            raise SystemExit(
+                f"Shot {shot.name}: the kind {shot.kind} is not captured as a "
+                "page. Use the html or revealjs kind."
+            )
         path = manifest.build / shot.source
         if not path.is_file():
             raise SystemExit(
@@ -144,13 +150,12 @@ def capture_web(
         SystemExit: A rendered file is missing, a selector or a hash does not
             match, or a page fails to load.
     """
-    _check_sources(manifest, shots)
+    _check_shots(manifest, shots)
     staging.mkdir(parents=True, exist_ok=True)
     with serve(manifest.build, manifest.base_path) as origin, sync_playwright() as pw:
         chromium = pw.chromium.launch(executable_path=str(browser) if browser else None)
         try:
             for shot in shots:
-                assert shot.viewport is not None
                 context = chromium.new_context(
                     viewport={
                         "width": shot.viewport.width,
