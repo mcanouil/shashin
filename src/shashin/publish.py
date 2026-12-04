@@ -46,13 +46,21 @@ def publish(
     output.mkdir(parents=True, exist_ok=True)
     for shot in shots:
         shutil.move(staging / expected_file(shot), output / expected_file(shot))
-    if digest is not None:
-        known = {expected_file(shot) for shot in manifest.shots}
-        unlisted = sorted(
-            file.name
-            for file in output.iterdir()
-            if file.suffix in MEDIA_SUFFIXES and file.name not in known
-        )
+    kept_for = {
+        expected_file(s) for s in (manifest.shots if digest is not None else shots)
+    }
+    unlisted = sorted(
+        file.name
+        for file in output.iterdir()
+        if file.suffix in MEDIA_SUFFIXES and file.name not in kept_for
+    )
+    if digest is None:
+        if unlisted:
+            print(
+                f"[shashin] Partial run: kept {', '.join(unlisted)} "
+                f"and the digest in {output}."
+            )
+    else:
         if owned:
             for name in unlisted:
                 (output / name).unlink()
@@ -63,16 +71,4 @@ def publish(
                 f"{DIGEST_FILE}, so shashin does not own it."
             )
         (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
-    else:
-        selected = {expected_file(shot) for shot in shots}
-        others = sorted(
-            file.name
-            for file in output.iterdir()
-            if file.suffix in MEDIA_SUFFIXES and file.name not in selected
-        )
-        if others:
-            print(
-                f"[shashin] Partial run: kept {', '.join(others)} "
-                f"and the digest in {output}."
-            )
     print(f"[shashin] {len(shots)} files in {output}")
