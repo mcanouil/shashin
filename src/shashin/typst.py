@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from shashin.manifest import Manifest, Shot, Trim
+from shashin.manifest import Manifest, Shot, Trim, check_sources
 from shashin.publish import expected_file
 
 PPI = 110
@@ -85,15 +85,7 @@ def capture_typst(manifest: Manifest, shots: Sequence[Shot], staging: Path) -> N
             compile fails, or Typst does not find a font and would use a
             fallback font. The message names the shot.
     """
-    for shot in shots:
-        if shot.kind != "typst":
-            raise SystemExit(f"Shot {shot.name}: kind {shot.kind} is not typst.")
-        source = manifest.build / shot.source
-        if not source.is_file():
-            raise SystemExit(
-                f"Shot {shot.name}: the render did not produce {source}. "
-                "Check the `source` of the shot and render again."
-            )
+    check_sources(manifest, shots, "typst")
     fonts = expand_fonts(manifest)
     for shot in shots:
         source = manifest.build / shot.source

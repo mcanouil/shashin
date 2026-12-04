@@ -13,7 +13,7 @@ from importlib.resources import as_file, files
 from pathlib import Path
 
 from shashin import __version__
-from shashin.manifest import Manifest, Shot
+from shashin.manifest import Manifest, Shot, check_sources
 from shashin.pdf import rasterise_pdf
 from shashin.publish import expected_file
 from shashin.typst import trim
@@ -161,15 +161,7 @@ def capture_office(
         SystemExit: A shot has another kind, a source is missing, Docker is
             missing, or a conversion fails. The message names the shot or the file.
     """
-    for shot in shots:
-        if shot.kind not in OFFICE_KINDS:
-            raise SystemExit(f"Shot {shot.name}: kind {shot.kind} is not docx or pptx.")
-        source = manifest.build / shot.source
-        if not source.is_file():
-            raise SystemExit(
-                f"Shot {shot.name}: the render did not produce {source}. "
-                "Check the `source` of the shot and render again."
-            )
+    check_sources(manifest, shots, *OFFICE_KINDS)
     if not shots:
         return
     ensure_image(version)

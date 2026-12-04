@@ -4,6 +4,7 @@ The reader checks the fields only.
 It does not look for the rendered files: the `capture` command does that.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast, get_args
@@ -486,3 +487,28 @@ def _base_path(data: dict[str, Any], where: str) -> str:
 
 def _resolve(folder: Path, value: str) -> Path:
     return (folder / value).resolve()
+
+
+def check_sources(manifest: Manifest, shots: Sequence[Shot], *kinds: Kind) -> None:
+    """Stop when a shot has another kind, or when its source file does not exist.
+
+    Args:
+        manifest: The manifest, whose build folder holds the sources.
+        shots: The shots to check.
+        kinds: The kinds that the caller captures.
+
+    Raises:
+        SystemExit: A shot has a kind that is not in `kinds`, or its source is
+            missing. The message names the shot.
+    """
+    for shot in shots:
+        if shot.kind not in kinds:
+            raise SystemExit(
+                f"Shot {shot.name}: kind {shot.kind} is not {' or '.join(kinds)}."
+            )
+        source = manifest.build / shot.source
+        if not source.is_file():
+            raise SystemExit(
+                f"Shot {shot.name}: the render did not produce {source}. "
+                "Check the `source` of the shot and render again."
+            )

@@ -257,6 +257,7 @@ def test_build_announces_itself(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     results = iter([1, 0])
+    monkeypatch.setattr(office.shutil, "which", lambda _name: "/usr/bin/docker")
     monkeypatch.setattr(
         office.subprocess,
         "run",
@@ -269,6 +270,44 @@ def test_build_announces_itself(
         "[shashin] Building the Docker image shashin-office:1.2.3"
         in capsys.readouterr().out
     )
+
+
+def test_build_failure_names_the_tag_and_repeats_stderr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = iter(
+        [
+            subprocess.CompletedProcess([], 1, "", ""),
+            subprocess.CompletedProcess([], 100, "", "E: Unable to locate package"),
+        ]
+    )
+    monkeypatch.setattr(office.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(
+        office.subprocess,
+        "run",
+        lambda *_args, **_kwargs: next(results),
+    )
+    with pytest.raises(
+        SystemExit, match="(?s)shashin-office:1.2.3 failed.*Unable to locate"
+    ):
+        ensure_image("1.2.3")
+
+
+def test_conversion_failure_names_the_source_and_falls_back_to_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(office.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(
+        office.subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 1, "Error: source file could not be loaded", ""
+        ),
+    )
+    with pytest.raises(
+        SystemExit, match=r"(?s)doc\.docx.*source file could not be loaded"
+    ):
+        convert_to_pdf(tmp_path / "doc.docx", tmp_path, "1.2.3")
 
 
 @pytest.fixture(scope="module")
