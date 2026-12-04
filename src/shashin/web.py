@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, Response, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -63,7 +64,8 @@ def _load(page: Page, origin: str, shot: Shot) -> None:
     Raises:
         SystemExit: A request failed, or the page never became ready.
     """
-    failures = _watch_failures(page, origin)
+    parts = urlsplit(origin)
+    failures = _watch_failures(page, f"{parts.scheme}://{parts.netloc}")
     reason: str | None = None
     try:
         page.goto(f"{origin}/{shot.source}", wait_until="networkidle")

@@ -207,3 +207,10 @@ def test_hash_matching_no_slide_fails(
 
     with pytest.raises(SystemExit, match=rf"lost.*{target}"):
         run(build, chromium, shot)
+
+
+def test_link_outside_the_prefix_fails(build: Path, chromium: Path | None) -> None:
+    shot = make_shot("off-prefix", source="off-prefix.html")
+
+    with pytest.raises(SystemExit, match=r"off-prefix.*/style\.css"):
+        run(build, chromium, shot, base_path="/prefix")

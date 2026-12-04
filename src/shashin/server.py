@@ -6,6 +6,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO
 
 
 class _Server(http.server.ThreadingHTTPServer):
@@ -25,9 +26,22 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         self.prefix = prefix
         super().__init__(*args, **kwargs)  # type: ignore[arg-type]
 
+    def _inside_prefix(self) -> bool:
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        return (
+            not self.prefix or path == self.prefix or path.startswith(self.prefix + "/")
+        )
+
+    def send_head(self) -> BinaryIO | None:
+        """Answer 404 for a URL outside the prefix, as the deployed site does."""
+        if not self._inside_prefix():
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def translate_path(self, path: str) -> str:
-        if self.prefix and path.startswith(self.prefix + "/"):
-            path = path[len(self.prefix) :]
+        if self.prefix and path.startswith(self.prefix):
+            path = path[len(self.prefix) :] or "/"
         return super().translate_path(path)
 
     def log_message(self, format: str, *args: object) -> None:
