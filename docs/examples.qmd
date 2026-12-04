@@ -1,0 +1,91 @@
+---
+title: "Examples"
+subtitle: "One shot of each kind."
+description: "One manifest entry for each kind of shot that Shashin captures: HTML, Reveal.js, Typst, PDF, Word, PowerPoint and video."
+---
+
+Each example is one entry of the `shots` list of a manifest.
+The [manifest](manifest.qmd) page shows the keys around it.
+Each entry makes one file in `output`.
+
+## An HTML page
+
+`html` captures a page, or the element that a CSS selector matches.
+
+```yaml
+- name: navbar-dark
+  source: get-started.html
+  kind: html
+  target: .navbar
+  scheme: dark
+  viewport: {width: 1200, height: 800}
+```
+
+The file is `navbar-dark.png`, the navbar in the dark colour scheme.
+
+## A Reveal.js slide
+
+`revealjs` captures one slide, by its hash.
+A deck uses a 1280 by 720 window unless you set `viewport`.
+
+```yaml
+- name: slide-section
+  source: samples/slides.html
+  kind: revealjs
+  target: "#/1"
+```
+
+## A Typst page
+
+`typst` compiles a `.typ` file with the Typst compiler of Quarto, and captures one page.
+Quarto must be on your `PATH`, and `fonts` in the manifest lists the font folders.
+
+```yaml
+- name: report-cover
+  source: samples/report.typ
+  kind: typst
+  trim: true
+```
+
+## A PDF page
+
+`pdf` renders one page of a PDF file.
+The `target` is the page number, and the first page is 1.
+
+```yaml
+- name: report-page
+  source: samples/report.pdf
+  kind: pdf
+  target: 2
+```
+
+## A Word or PowerPoint page
+
+`docx` and `pptx` work like `pdf`.
+LibreOffice converts the document to PDF in a Docker container first.
+
+```yaml
+- name: slides-pptx
+  source: samples/slides.pptx
+  kind: pptx
+  target: 3
+- name: letter
+  source: samples/letter.docx
+  kind: docx
+```
+
+## A video
+
+`video` records a screencast of a page.
+Its `steps` run in order: `click`, `press`, `scroll` and `wait`.
+The file is `navbar-menu.mp4`, under 15 seconds and 2 MB.
+
+```yaml
+- name: navbar-menu
+  source: get-started.html
+  kind: video
+  steps:
+    - wait: 500
+    - click: "#navbar-toggle"
+    - press: Escape
+```

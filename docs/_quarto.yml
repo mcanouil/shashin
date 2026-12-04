@@ -1,0 +1,93 @@
+project:
+  type: atelier
+  pre-render: bash ./_scripts/pre-render.sh
+  post-render: bash ./_scripts/post-render.sh
+
+website:
+  title: "Shashin"
+  description: "Capture HTML, Reveal.js, Typst, PDF and Word or PowerPoint output as images, and screencasts as MP4, from one YAML manifest."
+  site-url: &site-url https://m.canouil.dev/shashin
+  repo-url: https://github.com/mcanouil/shashin
+  repo-subdir: docs
+  open-graph:
+    image: assets/social/og-image.png
+    image-alt: "GitHub's repository card for mcanouil/shashin: the repository name and its one-line description beside the owner's avatar, over the contributor, issue, star, and fork counts."
+  twitter-card:
+    image: assets/social/og-image.png
+    image-alt: "GitHub's repository card for mcanouil/shashin: the repository name and its one-line description beside the owner's avatar, over the contributor, issue, star, and fork counts."
+  page-navigation: true
+  search:
+    location: sidebar
+    type: textbox
+  navbar: false
+  sidebar:
+    style: docked
+    search: true
+    pinned: true
+    align: center
+    collapse-level: 2
+    tools:
+      - href: "#gitlink-widget"
+        text: "GitHub"
+        icon: github
+    contents:
+      - href: index.qmd
+        text: "Home"
+      - href: install.qmd
+        text: "Install"
+      - href: prerequisites.qmd
+        text: "Prerequisites"
+      - href: manifest.qmd
+        text: "The manifest"
+      - href: examples.qmd
+        text: "Examples"
+      - section: "Reference"
+        contents:
+          - href: reference/commands.qmd
+            text: "Commands"
+          - href: reference/manifest.qmd
+            text: "Manifest keys"
+      - text: "---"
+      - href: changelog.qmd
+        text: "Changelog"
+  page-footer:
+    left: |
+      Powered by [{{< iconify simple-icons:quarto aria-hidden='true' >}} Quarto](https://quarto.org).
+    center: |
+      &copy; []{#current-year} [Mickaël Canouil](https://mickael.canouil.fr). [{{< iconify octicon:heart-fill-16 aria-hidden='true' >}} Sponsor](https://github.com/sponsors/mcanouil?o=esb).
+    right: |
+      Licence: [MIT](https://github.com/mcanouil/shashin?tab=MIT-1-ov-file#readme).
+
+extensions:
+  atelier:
+    site-url: *site-url
+  gitlink:
+    enabled: false
+    widget:
+      enabled: true
+      extra-links:
+        - text: "Ideas"
+          href: "/discussions/categories/ideas"
+          icon: discussion
+        - text: "Q&A"
+          href: "/discussions/categories/q-a"
+          icon: question
+      sponsor: "mcanouil"
+      style-navbar-tools: false
+  code-window:
+    style: "macos"
+
+metadata-files:
+  - _atelier-version.yml
+
+brand: _brand.yml
+
+format:
+  atelier-html:
+    theme:
+      light:
+        - brand
+        - assets/theme.scss
+      dark:
+        - brand
+        - assets/theme.scss

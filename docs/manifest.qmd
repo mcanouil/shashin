@@ -1,0 +1,101 @@
+---
+title: "The manifest"
+subtitle: "One YAML file lists every shot."
+description: "How a Shashin manifest is built: the folders, the shots, the digest of the inputs, and the checks that Shashin runs before it captures."
+---
+
+A manifest is a YAML file.
+Every path in it is relative to the folder of the manifest.
+The [manifest keys](reference/manifest.qmd) page lists each key.
+
+## The folders
+
+```{.yaml filename="docs/shashin.yml"}
+version: 1
+root: ..
+build: _site
+output: assets/gallery
+base-path: /my-site
+```
+
+- `build` is the folder of the rendered files.
+  Shashin reads each `source` from it.
+- `output` is the folder that receives the images and the videos.
+- `root` is the root of the git repository.
+  The digest names the input files relative to it.
+  The default is the folder of the manifest.
+- `base-path` is the URL prefix under which the site is served, for example `/my-site` on GitHub Pages.
+  Shashin serves `build` under this prefix, so that absolute links in the pages work.
+
+## The shots
+
+Each shot makes one file.
+The file is `<name>.png`, or `<name>.mp4` for a video.
+
+```yaml
+shots:
+  - name: home-dark
+    source: index.html
+    kind: html
+    scheme: dark
+```
+
+`name`, `source` and `kind` are required.
+A name has no extension and no slash, and it is unique, ignoring case.
+A `source` is relative to `build`, and it must not contain `..`.
+
+| Kind | `target` | Keys that only this kind accepts |
+| --- | --- | --- |
+| `html` | `page`, or a CSS selector. | `scheme`, `viewport`. |
+| `revealjs` | `page`, or a slide hash such as `#/1/2`. | `scheme`, `viewport`. |
+| `typst` | A page number. | `trim`. |
+| `pdf` | A page number. | `trim`. |
+| `docx` | A page number. | `trim`. |
+| `pptx` | A page number. | `trim`. |
+| `video` | `page`. | `scheme`, `viewport`, `steps`. |
+
+: Targets and keys of each kind. {.striped .hover tbl-colwidths="[15,40,45]"}
+
+Shashin rejects a key on a kind that does not accept it.
+For example, a `typst` shot with a `scheme` fails with a message that names the shot.
+
+## Trimming a page
+
+`trim` crops a page to its content.
+`trim: true` keeps a margin of 24 pixels and no header or footer band.
+To crop more, give the sizes in pixels.
+
+```yaml
+trim:
+  margin: 24
+  header: 87
+  footer: 87
+```
+
+## The digest of the inputs
+
+`inputs` lists files and folders, relative to the manifest, whose git-tracked files make the digest.
+A full capture writes the digest to `inputs.sha256` in the output folder.
+
+```{.yaml filename="docs/shashin.yml"}
+inputs:
+  - ../_extensions
+  - samples
+```
+
+Untracked and ignored files never count, so the rendered site does not change the digest.
+In CI, run `shashin digest shashin.yml --check`.
+It exits with code 1 when an input changed and the images were not captured again.
+
+## What a capture does
+
+1. It checks that every rendered file exists, and names each one that is missing.
+2. It captures each shot into a temporary folder.
+3. It moves the files into `output`.
+4. On a full run, it writes `inputs.sha256`.
+
+`--only` captures the named shots and leaves everything else alone.
+
+An output folder that holds `inputs.sha256` belongs to Shashin.
+A full run removes the images and the videos in it that no shot names.
+The first full run in a folder that has no `inputs.sha256` keeps them and prints a warning.

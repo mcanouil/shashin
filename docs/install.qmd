@@ -1,0 +1,52 @@
+---
+title: "Install"
+subtitle: "Run Shashin with uv, and pin the version."
+description: "How to run Shashin with uvx, why to pin a tag or a commit, and how to run it in a capture script."
+---
+
+Shashin is a Python command line tool.
+It needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/), which downloads Python and the dependencies of Shashin for you.
+You install nothing else yourself.
+
+## Run it with uvx
+
+`uvx` (the `uv` command that runs a tool from a package) fetches Shashin and runs it.
+
+```bash
+uvx --from git+https://github.com/mcanouil/shashin@<tag> shashin --help
+```
+
+Replace `<tag>` with a release tag or a commit of the repository.
+
+## Pin the version
+
+A capture script must use the same version each time.
+A new version can change how a page is captured, and so change every image.
+Write the tag or the commit in the script, and change it only when you mean to.
+
+```{.bash filename="docs/_scripts/capture.sh"}
+#!/usr/bin/env bash
+set -euo pipefail
+
+shashin() {
+  uvx --from git+https://github.com/mcanouil/shashin@<tag> shashin "$@"
+}
+
+shashin capture docs/shashin.yml
+```
+
+## Pin the browser
+
+Two runs that you compare must use the same browser.
+Set `CHROME_PATH` to the browser in your capture script.
+The [prerequisites](prerequisites.qmd) page lists the order in which Shashin looks for a browser.
+
+## Run it from a checkout
+
+To work on Shashin itself, clone the repository and use `uv run`.
+
+```bash
+git clone https://github.com/mcanouil/shashin
+cd shashin
+uv run shashin --help
+```
