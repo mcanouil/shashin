@@ -239,6 +239,56 @@ def test_check_takes_the_browser_option(
     assert main(["check", str(manifest), "--browser", "/opt/browser"]) == 0
 
 
+@pytest.mark.usefixtures("no_tools")
+def test_capture_stops_before_any_capture_when_a_tool_is_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each missing tool gets its own prefixed line, and nothing is captured."""
+    shots = (
+        "  - {name: a, source: a.html, kind: html}\n"
+        "  - {name: d, source: a.docx, kind: docx}\n"
+    )
+    manifest = write_manifest(tmp_path, shots)
+    build = tmp_path / "_site"
+    build.mkdir()
+    (build / "a.html").write_text("<p>a</p>", encoding="utf-8")
+    (build / "a.docx").write_bytes(b"docx")
+
+    assert main(["capture", str(manifest), "--only", "a", "d"]) == 1
+
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) == 2
+    assert all(line.startswith("shashin: ") for line in lines)
+    assert "playwright install chromium" in lines[0]
+    assert "Docker" in lines[1]
+    assert not (tmp_path / "images").exists()
+
+
+@pytest.mark.usefixtures("no_tools")
+def test_check_lists_a_bad_browser_path_with_the_rest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A browser path that is not a file does not hide the other missing tools."""
+
+    def bad_path(_explicit: str | None) -> None:
+        raise SystemExit("the browser option points to /bad, which is not a file.")
+
+    monkeypatch.setattr(shashin.cli, "find_browser", bad_path)
+    shots = (
+        "  - {name: a, source: a.html, kind: html}\n"
+        "  - {name: d, source: a.docx, kind: docx}\n"
+    )
+    manifest = write_manifest(tmp_path, shots)
+
+    assert main(["check", str(manifest), "--browser", "/bad"]) == 1
+
+    out = capsys.readouterr().out
+    assert "/bad" in out
+    assert "Docker" in out
+
+
 def test_compare_exit_code_one_on_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
