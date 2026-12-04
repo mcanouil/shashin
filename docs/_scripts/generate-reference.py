@@ -57,8 +57,10 @@ def commands_page() -> str:
         "---",
         "",
         "This page is generated from the help of the command line by `_scripts/generate-reference.py`.",
-        "Each command prints a message that starts with `shashin: ` on the standard error when it fails.",
         "The exit code is 0 when the command succeeds, 1 when it fails, and 2 for a usage error.",
+        "When a manifest or a capture step stops the run, the message goes to the standard error with the prefix `shashin: `.",
+        "`check` writes one `missing:` line to the standard output for each tool that it cannot find.",
+        "`compare` and `digest --check` write their messages to the standard error with no prefix.",
         "",
     ]
     for name, command in command_parsers().items():
