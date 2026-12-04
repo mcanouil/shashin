@@ -1,0 +1,59 @@
+"""Tests of the PDF capture."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from shashin.manifest import Manifest, read_manifest
+from shashin.pdf import capture_pdf, rasterise_pdf
+
+FIXTURE = Path(__file__).parent / "fixtures" / "two-pages.pdf"
+
+
+def manifest_for(tmp_path: Path, shot: str) -> Manifest:
+    """Write a manifest whose build folder holds the fixture, and read it."""
+    build = tmp_path / "_site"
+    build.mkdir(exist_ok=True)
+    shutil.copy(FIXTURE, build / "doc.pdf")
+    (tmp_path / "shashin.yml").write_text(
+        f"version: 1\nbuild: _site\noutput: images\nshots:\n  - {shot}\n",
+        encoding="utf-8",
+    )
+    return read_manifest(tmp_path / "shashin.yml")
+
+
+def test_rasterise_page_two_size(tmp_path: Path) -> None:
+    out = tmp_path / "page.png"
+    rasterise_pdf(FIXTURE, 2, out)
+    with Image.open(out) as image:
+        assert image.size == (220, 110)
+
+
+def test_page_out_of_range_fails(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="two-pages.pdf.*page 3"):
+        rasterise_pdf(FIXTURE, 3, tmp_path / "page.png")
+
+
+def test_pdf_with_no_pages_fails(tmp_path: Path) -> None:
+    empty = tmp_path / "empty.pdf"
+    empty.write_bytes(
+        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
+        b"trailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
+    )
+    with pytest.raises(SystemExit, match="empty.pdf"):
+        rasterise_pdf(empty, 1, tmp_path / "page.png")
+
+
+def test_trim_applies_to_a_pdf_page(tmp_path: Path) -> None:
+    manifest = manifest_for(
+        tmp_path,
+        "{name: doc, source: doc.pdf, kind: pdf, target: '2', trim: {margin: 0}}",
+    )
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    capture_pdf(manifest, manifest.shots, staging)
+    with Image.open(staging / "doc.png") as image:
+        assert image.size == (220, 56)
