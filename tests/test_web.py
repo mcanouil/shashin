@@ -1,0 +1,209 @@
+"""Tests for the HTML and Reveal.js capture."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from shashin import browser, web
+from shashin.manifest import (
+    DECK_VIEWPORT,
+    PAGE_VIEWPORT,
+    Manifest,
+    Scheme,
+    Shot,
+    Viewport,
+)
+
+SITE = Path(__file__).parent / "fixtures" / "site"
+
+
+@pytest.fixture(scope="module")
+def chromium() -> Path | None:
+    """Return the browser of this machine, or skip when there is none."""
+    found = browser.find_browser(None)
+    if found is None and not browser.playwright_chromium_installed():
+        pytest.skip("No Chromium-based browser is available.")
+    return found
+
+
+@pytest.fixture
+def build(tmp_path: Path) -> Path:
+    """Copy the fixture site into a build folder."""
+    target = tmp_path / "build"
+    shutil.copytree(SITE, target)
+    return target
+
+
+def manifest_for(build: Path, base_path: str = "") -> Manifest:
+    """Return a manifest whose build folder is the given folder."""
+    return Manifest(
+        path=build.parent / "shashin.yml",
+        root=build.parent,
+        build=build,
+        output=build.parent / "out",
+        base_path=base_path,
+        fonts=(),
+        inputs=(),
+        shots=(),
+    )
+
+
+def make_shot(
+    name: str = "shot",
+    source: str = "index.html",
+    kind: str = "html",
+    target: str = "page",
+    scheme: Scheme = "light",
+    viewport: Viewport | None = None,
+) -> Shot:
+    """Return a web shot with the defaults of the manifest reader."""
+    default = DECK_VIEWPORT if kind == "revealjs" else PAGE_VIEWPORT
+    return Shot(
+        name=name,
+        source=source,
+        kind=kind,  # type: ignore[arg-type]
+        target=target,
+        scheme=scheme,
+        viewport=viewport or default,
+        trim=None,
+        steps=(),
+    )
+
+
+def run(build: Path, chromium: Path | None, *shots: Shot, base_path: str = "") -> Path:
+    """Capture the shots and return the staging folder."""
+    staging = build.parent / "staging"
+    web.capture_web(manifest_for(build, base_path), shots, chromium, staging)
+    return staging
+
+
+def test_capture_writes_png_with_the_shot_viewport(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot(viewport=Viewport(800, 600))
+
+    staging = run(build, chromium, shot)
+
+    with Image.open(staging / "shot.png") as image:
+        assert image.size == (800, 600)
+
+
+def test_scheme_changes_the_page(build: Path, chromium: Path | None) -> None:
+    light = make_shot("light", scheme="light")
+    dark = make_shot("dark", scheme="dark")
+
+    staging = run(build, chromium, light, dark)
+
+    with (
+        Image.open(staging / "light.png") as one,
+        Image.open(staging / "dark.png") as two,
+    ):
+        assert one.convert("RGB").getpixel((700, 500)) == (255, 255, 255)
+        assert two.convert("RGB").getpixel((700, 500)) == (17, 17, 17)
+
+
+def test_element_capture_has_the_size_of_the_element(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot(target="#one")
+
+    staging = run(build, chromium, shot)
+
+    with Image.open(staging / "shot.png") as image:
+        assert image.size == (200, 100)
+
+
+def test_selector_matching_nothing_fails(build: Path, chromium: Path | None) -> None:
+    shot = make_shot("absent", target="#missing")
+
+    with pytest.raises(SystemExit, match=r"absent.*#missing.*0 elements"):
+        run(build, chromium, shot)
+
+
+def test_selector_matching_two_elements_fails(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot("twins", target=".twin")
+
+    with pytest.raises(SystemExit, match=r"twins.*\.twin.*2 elements"):
+        run(build, chromium, shot)
+
+
+def test_missing_source_fails_before_any_capture(
+    build: Path, chromium: Path | None
+) -> None:
+    good = make_shot("good")
+    bad = make_shot("bad", source="nowhere.html")
+
+    with pytest.raises(SystemExit, match=r"bad.*nowhere\.html"):
+        run(build, chromium, good, bad)
+
+    assert not (build.parent / "staging" / "good.png").exists()
+
+
+def test_page_without_a_quarto_scheme_class_names_the_shot(
+    build: Path, chromium: Path | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(web, "READY_TIMEOUT_MS", 500)
+    shot = make_shot("bare", source="no-scheme.html")
+
+    with pytest.raises(SystemExit, match=r"bare.*quarto-light.*quarto-dark"):
+        run(build, chromium, shot)
+
+
+def test_base_path_prefix_serves_absolute_links(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot("absolute", source="absolute.html")
+
+    staging = run(build, chromium, shot, base_path="/prefix")
+
+    assert (staging / "absolute.png").is_file()
+
+
+def test_absolute_link_without_the_prefix_fails(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot("absolute", source="absolute.html")
+
+    with pytest.raises(SystemExit, match=r"absolute.*style\.css"):
+        run(build, chromium, shot)
+
+
+def test_deck_capture_uses_the_deck_viewport(
+    build: Path, chromium: Path | None
+) -> None:
+    shot = make_shot("deck", source="deck.html", kind="revealjs")
+
+    staging = run(build, chromium, shot)
+
+    with Image.open(staging / "deck.png") as image:
+        assert image.size == (1280, 720)
+
+
+@pytest.mark.parametrize("target", ["#/1", "#/1/1", "#/second-down"])
+def test_deck_goes_to_the_slide_of_the_hash(
+    build: Path, chromium: Path | None, target: str
+) -> None:
+    first = make_shot("first", source="deck.html", kind="revealjs", target="page")
+    other = make_shot("other", source="deck.html", kind="revealjs", target=target)
+
+    staging = run(build, chromium, first, other)
+
+    with (
+        Image.open(staging / "first.png") as one,
+        Image.open(staging / "other.png") as two,
+    ):
+        assert one.tobytes() != two.tobytes()
+
+
+@pytest.mark.parametrize("target", ["#/9", "#/1/9", "#/no-such-slide"])
+def test_hash_matching_no_slide_fails(
+    build: Path, chromium: Path | None, target: str
+) -> None:
+    shot = make_shot("lost", source="deck.html", kind="revealjs", target=target)
+
+    with pytest.raises(SystemExit, match=rf"lost.*{target}"):
+        run(build, chromium, shot)

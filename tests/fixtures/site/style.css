@@ -1,0 +1,5 @@
+body { margin: 0; font-family: sans-serif; }
+.card { width: 200px; height: 100px; background: teal; }
+body.quarto-light { background: #ffffff; }
+body.quarto-dark { background: #111111; }
+h1 { margin: 0; height: 40px; }

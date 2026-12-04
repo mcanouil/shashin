@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture page</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    document.body.classList.add(dark ? "quarto-dark" : "quarto-light");
+  });
+</script>
+</head>
+<body>
+<h1 id="title">Fixture</h1>
+<div class="card" id="one">One</div>
+<div class="twin">A</div>
+<div class="twin">B</div>
+</body>
+</html>
