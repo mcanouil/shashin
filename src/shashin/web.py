@@ -64,7 +64,7 @@ def _check_shots(manifest: Manifest, shots: Sequence[Shot]) -> None:
             )
 
 
-def _load(page: Page, origin: str, shot: Shot) -> None:
+def load_page(page: Page, origin: str, shot: Shot) -> None:
     """Open the page of a shot and wait until it is ready.
 
     Raises:
@@ -78,7 +78,7 @@ def _load(page: Page, origin: str, shot: Shot) -> None:
         if shot.kind == "revealjs":
             page.wait_for_function(DECK_READY, timeout=READY_TIMEOUT_MS)
         page.evaluate("document.fonts.ready")
-        if shot.kind == "html":
+        if shot.kind in ("html", "video"):
             try:
                 page.wait_for_function(
                     SCHEME_READY, arg=shot.scheme, timeout=READY_TIMEOUT_MS
@@ -123,7 +123,7 @@ def _screenshot_element(page: Page, shot: Shot, out: Path) -> None:
 
 
 def _capture_page(page: Page, origin: str, shot: Shot, out: Path) -> None:
-    _load(page, origin, shot)
+    load_page(page, origin, shot)
     if shot.kind == "revealjs" and shot.target != "page":
         _go_to_slide(page, shot)
     if shot.kind == "revealjs" or shot.target == "page":

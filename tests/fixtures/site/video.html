@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video fixture</title>
+<style>
+  body.quarto-light, body.quarto-dark { background: #123456; color: #ffffff; }
+  body[data-clicked] { background: #654321 !important; }
+  #tall { height: 2000px; }
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    document.body.classList.add(dark ? "quarto-dark" : "quarto-light");
+    document.getElementById("toggle").addEventListener("click", () => {
+      document.body.dataset.clicked = "yes";
+    });
+    document.addEventListener("keydown", (event) => {
+      document.body.dataset.key = event.key;
+    });
+  });
+</script>
+</head>
+<body>
+<button id="toggle">Toggle</button>
+<div id="tall">Tall content</div>
+</body>
+</html>
