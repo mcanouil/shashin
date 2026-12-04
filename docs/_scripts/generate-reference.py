@@ -22,15 +22,18 @@ from shashin.manifest import FIELDS
 REFERENCE = Path(__file__).parent.parent / "reference"
 
 
-def command_parsers() -> dict[str, argparse.ArgumentParser]:
-    """Return the parser of each command, in the order of the help."""
-    parser = build_parser()
-    action = next(
+def _subparsers() -> argparse._SubParsersAction:
+    """Return the action that holds the commands of the command line."""
+    return next(
         action
-        for action in parser._actions
+        for action in build_parser()._actions
         if isinstance(action, argparse._SubParsersAction)
     )
-    return dict(action.choices)
+
+
+def command_parsers() -> dict[str, argparse.ArgumentParser]:
+    """Return the parser of each command, in the order of the help."""
+    return dict(_subparsers().choices)
 
 
 def _cell(text: str) -> str:
@@ -91,14 +94,10 @@ def commands_page() -> str:
 
 def _summary(name: str) -> str:
     """Return the one-line help of a command."""
-    parser = build_parser()
-    action = next(
-        action
-        for action in parser._actions
-        if isinstance(action, argparse._SubParsersAction)
-    )
     return next(
-        choice.help or "" for choice in action._choices_actions if choice.dest == name
+        choice.help or ""
+        for choice in _subparsers()._choices_actions
+        if choice.dest == name
     )
 
 
