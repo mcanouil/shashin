@@ -13,7 +13,7 @@ Every path is relative to the folder of the manifest.
 | `root` | The repository root, from which the digest names the input files. The default is the manifest folder. |
 | `build` | The folder of the rendered files. It is required. |
 | `output` | The folder that receives the images and the videos. It is required. |
-| `base-path` | The URL prefix under which the build folder is served, for example `/quarto-atelier`. The default is empty. |
+| `base-path` | The URL prefix under which the build folder is served, for example `/my-site`. The default is empty. |
 | `fonts` | The font folders or globs for Typst pages, relative to the manifest folder. The default is empty. |
 | `inputs` | The files and folders, relative to the manifest folder and inside `root`, whose git-tracked files make the input digest. The default is empty. |
 | `shots` | The list of shots. Each shot makes one file. |
