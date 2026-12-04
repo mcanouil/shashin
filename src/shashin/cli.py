@@ -176,7 +176,14 @@ def _add_browser_option(command: argparse.ArgumentParser) -> None:
     )
 
 
-def _parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
+    """Build the parser of the command line.
+
+    Returns:
+        A new top-level parser with one subparser for each command, each with
+        its handler attached. The reference generator of the documentation site
+        reads the commands from it.
+    """
     parser = argparse.ArgumentParser(
         prog="shashin",
         description="Capture rendered documents and pages as images and screencasts.",
@@ -242,7 +249,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         SystemExit: The arguments are wrong (code 2), or `--help` was asked
             (code 0).
     """
-    args = _parser().parse_args(argv)
+    args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
     except SystemExit as error:

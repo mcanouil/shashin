@@ -1,0 +1,86 @@
+---
+title: "Shashin"
+subtitle: "Capture rendered documents and pages as images and screencasts."
+description: "Shashin turns HTML, Reveal.js, Typst, PDF, Word and PowerPoint output into images, and page interactions into MP4 screencasts, from one YAML manifest."
+authors:
+  - name: "Mickaël Canouil"
+page-layout: full
+title-block-style: none
+toc: false
+anchor-sections: false
+---
+
+::: {.atelier-landing}
+
+::: {.atelier-hero .centred .gradient .glow}
+
+::: {.atelier-hero-text}
+
+[Command line tool]{.atelier-eyebrow}
+
+# Shashin
+
+[Capture rendered documents and pages as images and screencasts.]{.atelier-lead}
+
+::: {.atelier-actions}
+
+[Get started](#quick-start){.btn .btn-primary .btn-lg}
+[See the examples](examples.qmd){.btn .btn-outline-primary .btn-lg}
+
+:::
+
+:::
+
+:::
+
+A documentation site shows screenshots of its own output: a page, a slide, a PDF, a Word document.
+You take them by hand, and they go out of date at the next change.
+Shashin takes them again from a list of shots, the same way each time, and tells you when the inputs changed and the images did not.
+
+Shashin captures output that already exists.
+It never renders a site, so render first, then capture.
+
+## Installation
+
+Shashin runs with [`uv`](https://docs.astral.sh/uv/), with no install step.
+Replace `<tag>` with a release tag or a commit, and pin it in your capture script.
+
+```bash
+uvx --from git+https://github.com/mcanouil/shashin@<tag> shashin --help
+```
+
+## Quick start
+
+Write a manifest, `shashin.yml`, next to your rendered site.
+It names the folder of the rendered files, the folder for the images, and one entry for each shot.
+
+```{.yaml filename="shashin.yml"}
+version: 1
+build: _site
+output: images
+shots:
+  - name: home-light
+    source: index.html
+    kind: html
+```
+
+Check that your computer has the tools that the manifest needs, then capture.
+
+```bash
+shashin check shashin.yml
+shashin capture shashin.yml
+```
+
+Shashin writes `images/home-light.png` and `images/inputs.sha256`.
+The second file records the inputs that the images came from.
+
+## Links
+
+- [Install](install.qmd) for the ways to run Shashin.
+- [Prerequisites](prerequisites.qmd) for the tools that each kind of shot needs.
+- [The manifest](manifest.qmd) for how a manifest is built.
+- [Examples](examples.qmd) for one example of each kind of shot.
+- [Commands](reference/commands.qmd) and [Manifest keys](reference/manifest.qmd) for the full reference.
+- [Changelog](changelog.qmd) for what each release changed.
+
+:::

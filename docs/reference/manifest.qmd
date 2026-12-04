@@ -1,0 +1,29 @@
+---
+title: "Manifest"
+subtitle: "The keys of the YAML manifest."
+description: "Every key of the shashin manifest and of its shots, with its meaning and its default."
+---
+
+This page is generated from `FIELDS` in `shashin.manifest` by `_scripts/generate-reference.py`.
+Every path is relative to the folder of the manifest.
+
+| Key | Description |
+| --- | --- |
+| `version` | The version of the manifest format. It must be 1. |
+| `root` | The repository root, from which the digest names the input files. The default is the manifest folder. |
+| `build` | The folder of the rendered files. It is required. |
+| `output` | The folder that receives the images and the videos. It is required. |
+| `base-path` | The URL prefix under which the build folder is served, for example `/my-site`. The default is empty. |
+| `fonts` | The font folders or globs for Typst pages, relative to the manifest folder. The default is empty. |
+| `inputs` | The files and folders, relative to the manifest folder and inside `root`, whose git-tracked files make the input digest. The manifest file is always part of the digest. The default is empty. |
+| `shots` | The list of shots. Each shot makes one file. |
+| `shots.name` | The file name of the shot, with no extension, so no dot and no slash. It is required and unique, ignoring case. |
+| `shots.source` | The rendered file, relative to `build`. It is required. |
+| `shots.kind` | One of `html`, `revealjs`, `typst`, `pdf`, `docx`, `pptx` or `video`. It is required. |
+| `shots.target` | `page` or a CSS selector for `html`, `page` or a slide hash such as `#/1/2` for `revealjs`, a page number for `typst`, `pdf`, `docx` and `pptx`, and `page` for `video`. The default is `page`, or `1` for a page number. |
+| `shots.scheme` | `light` or `dark`, for `html`, `revealjs` and `video` only. The default is `light`. |
+| `shots.viewport` | The browser window as `{width, height}` in pixels, for `html`, `revealjs` and `video` only. The default is 1440x900, or 1280x720 for `revealjs`. |
+| `shots.trim` | `true`, or `{margin, header, footer}` in pixels, to crop the page to its content, for `typst`, `pdf`, `docx` and `pptx` only. `true` keeps a margin of 24 and no header or footer band. The default is no crop. |
+| `shots.steps` | The actions of a `video`, in order. Each item has one key: `click: <selector>`, `press: <key>`, `scroll: <pixels>` or `wait: <milliseconds>`. The default is no action. |
+
+: Manifest keys. {.striped .hover tbl-colwidths="[22,78]"}

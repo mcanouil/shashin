@@ -1,0 +1,73 @@
+---
+title: "Commands"
+subtitle: "The shashin command line."
+description: "Every command of shashin with its usage, its arguments and its options."
+---
+
+This page is generated from the help of the command line by `_scripts/generate-reference.py`.
+The exit code is 0 when the command succeeds, 1 when it fails, and 2 for a usage error.
+When a manifest or a capture step stops the run, the message goes to the standard error with the prefix `shashin: `.
+`check` writes one `missing:` line to the standard output for each tool that it cannot find.
+`compare` and `digest --check` write their messages to the standard error with no prefix.
+
+## `shashin capture`
+
+Capture the shots of a manifest into its output folder.
+
+```{.text filename=usage}
+shashin capture [-h] [--only NAME [NAME ...]] [--browser PATH] [--build DIR] manifest
+```
+
+| Argument | Description |
+| --- | --- |
+| `manifest` | The YAML manifest. |
+| `--only NAME` | Capture these shots only. The digest and other files stay as they are. |
+| `--browser PATH` | The Chromium-based browser to use, before CHROME_PATH and the search. |
+| `--build DIR` | The folder of the rendered files, in place of `build` of the manifest. |
+
+: Arguments of `shashin capture`. {.striped .hover tbl-colwidths="[30,70]"}
+
+## `shashin digest`
+
+Write the input digest to inputs.sha256.
+
+```{.text filename=usage}
+shashin digest [-h] [--check] manifest
+```
+
+| Argument | Description |
+| --- | --- |
+| `manifest` | The YAML manifest. |
+| `--check` | Write nothing, and exit 1 when inputs.sha256 is stale or missing. |
+
+: Arguments of `shashin digest`. {.striped .hover tbl-colwidths="[30,70]"}
+
+## `shashin compare`
+
+Compare the PNG images of two folders.
+
+```{.text filename=usage}
+shashin compare [-h] baseline candidate
+```
+
+| Argument | Description |
+| --- | --- |
+| `baseline` | The folder of the reference images. |
+| `candidate` | The folder of the images to check. |
+
+: Arguments of `shashin compare`. {.striped .hover tbl-colwidths="[30,70]"}
+
+## `shashin check`
+
+List the missing tools that the shots of a manifest need.
+
+```{.text filename=usage}
+shashin check [-h] [--browser PATH] manifest
+```
+
+| Argument | Description |
+| --- | --- |
+| `manifest` | The YAML manifest. |
+| `--browser PATH` | The Chromium-based browser to use, before CHROME_PATH and the search. |
+
+: Arguments of `shashin check`. {.striped .hover tbl-colwidths="[30,70]"}

@@ -110,7 +110,7 @@ FIELDS: tuple[tuple[str, str], ...] = (
         "base-path",
         (
             "The URL prefix under which the build folder is served, for example "
-            "`/quarto-atelier`. The default is empty."
+            "`/my-site`. The default is empty."
         ),
     ),
     (
@@ -124,7 +124,8 @@ FIELDS: tuple[tuple[str, str], ...] = (
         "inputs",
         (
             "The files and folders, relative to the manifest folder and inside `root`, "
-            "whose git-tracked files make the input digest. The default is empty."
+            "whose git-tracked files make the input digest. The manifest file is always "
+            "part of the digest. The default is empty."
         ),
     ),
     ("shots", "The list of shots. Each shot makes one file."),

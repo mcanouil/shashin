@@ -1,0 +1,49 @@
+---
+title: "Prerequisites"
+subtitle: "The tools that each kind of shot needs."
+description: "The tools that Shashin needs for each kind of shot, how it finds a browser, and how to check that they are there."
+---
+
+Shashin never installs a tool.
+It checks that the tools are there, and tells you what to install when one is missing.
+
+```bash
+shashin check shashin.yml
+```
+
+The command reads the manifest and looks only for the tools that its shots need.
+It exits with code 1 and one `missing:` line for each tool that it cannot find.
+
+## Tools for each kind
+
+| Kinds | Tool | Install |
+| --- | --- | --- |
+| All | git, and a checkout of the repository, for the digest. | <https://git-scm.com/downloads>. |
+| `html`, `revealjs`, `video` | A Chromium-based browser. | Set `CHROME_PATH`, or run `uvx --from git+https://github.com/mcanouil/shashin@<tag> playwright install chromium`. |
+| `typst` | Quarto 1.12.1 or newer. | <https://quarto.org/docs/get-started/>. |
+| `docx`, `pptx` | Docker, running. | <https://docs.docker.com/get-started/get-docker/>. |
+| `video` | `ffmpeg` with the H.264 encoder `libx264`. | `brew install ffmpeg`, or the package of your system. |
+
+: Tools that each kind of shot needs. {.striped .hover tbl-colwidths="[20,35,45]"}
+
+## How Shashin finds a browser
+
+Shashin looks for a browser in this order and uses the first one that it finds.
+
+1. The `--browser` option.
+2. The `CHROME_PATH` environment variable.
+3. The `QUARTO_CHROMIUM` environment variable.
+4. `google-chrome` and `chromium` on `PATH`.
+5. The macOS applications Google Chrome, Chromium, Brave Browser and Microsoft Edge.
+6. The Chromium that Playwright downloads.
+
+## Word and PowerPoint documents
+
+LibreOffice converts a Word or PowerPoint document to PDF inside a Docker container that has no network.
+Shashin builds the image the first time that it needs it.
+The Docker daemon must be running when you capture.
+
+## Videos
+
+A video stays under 15 seconds and 2 MB.
+Shashin records it in the browser and encodes it to MP4 with `ffmpeg`.
