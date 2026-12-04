@@ -390,3 +390,51 @@ def test_rejects_names_that_differ_only_in_case(tmp_path: Path) -> None:
     )
     assert "Page" in message
     assert "page" in message
+
+
+def test_null_optional_field_takes_its_default(tmp_path: Path) -> None:
+    header = HEADER.replace("shots:", "root:\nshots:")
+    shot = "  - {name: a, source: a.html, kind: html, target: null, scheme: null}\n"
+    manifest = read_manifest(write(tmp_path, shot, header))
+    assert manifest.root == tmp_path.resolve()
+    assert manifest.shots[0].target == "page"
+    assert manifest.shots[0].scheme == "light"
+
+
+@pytest.mark.parametrize("step", ["{scroll: fast}", "{click: 5}", "{press: ''}"])
+def test_rejects_bad_step_value(tmp_path: Path, step: str) -> None:
+    shot = f"  - {{name: clip, source: a.html, kind: video, steps: [{step}]}}\n"
+    message = fails(write(tmp_path, shot))
+    assert "clip" in message
+    assert "`steps`" in message
+
+
+def test_trim_false_means_no_crop(tmp_path: Path) -> None:
+    shot = "  - {name: cover, source: a.typ, kind: typst, trim: false}\n"
+    assert read_manifest(write(tmp_path, shot)).shots[0].trim is None
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("  - name: a\n    source: a.html\n    kind: html\n    kind: pdf\n", "kind"),
+        (VALID_SHOT + "shots:\n" + VALID_SHOT, "shots"),
+    ],
+)
+def test_rejects_duplicate_key(tmp_path: Path, text: str, key: str) -> None:
+    path = write(tmp_path, text)
+    message = fails(path)
+    assert str(path) in message
+    assert key in message
+    assert "more than once" in message
+
+
+@pytest.mark.parametrize(
+    "source", ["../secret.pdf", "/tmp/a.html", "demos/../../a.html"]
+)
+def test_rejects_source_outside_build(tmp_path: Path, source: str) -> None:
+    message = fails(
+        write(tmp_path, f"  - {{name: page, source: '{source}', kind: html}}\n")
+    )
+    assert "page" in message
+    assert "`source`" in message

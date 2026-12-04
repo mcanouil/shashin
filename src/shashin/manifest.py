@@ -5,7 +5,7 @@ It does not look for the rendered files: the `capture` command does that.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast, get_args
 
 import yaml
@@ -191,11 +191,44 @@ SHOT_KEYS = tuple(
 )
 
 
+class _ManifestLoader(yaml.SafeLoader):
+    """A safe YAML loader that rejects a repeated key and drops a key with no value."""
+
+
+def _construct_mapping(
+    loader: _ManifestLoader, node: yaml.MappingNode
+) -> dict[Any, Any]:
+    loader.flatten_mapping(node)
+    mapping: dict[Any, Any] = {}
+    seen: set[Any] = set()
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=True)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None,
+                None,
+                f"the key {key!r} appears more than once",
+                key_node.start_mark,
+            )
+        seen.add(key)
+        value = loader.construct_object(value_node, deep=True)
+        if value is not None:
+            mapping[key] = value
+    return mapping
+
+
+_ManifestLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping
+)
+
+
 def read_manifest(path: Path) -> Manifest:
     """Read a YAML manifest and check its fields.
 
     Args:
         path: The manifest file.
+
+    A key with no value counts as a missing key, so it takes its default.
 
     Returns:
         The manifest, with every path resolved against the manifest folder.
@@ -207,7 +240,7 @@ def read_manifest(path: Path) -> Manifest:
     """
     path = path.resolve()
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=_ManifestLoader)
     except OSError as error:
         raise SystemExit(
             f"{path}: cannot read the manifest ({error.strerror})."
@@ -277,6 +310,11 @@ def _read_shot(entry: Any, where: str) -> Shot:
             f"{where}: field `name` {name!r} must have no dot and no slash."
         )
     source = _text(entry, "source", where)
+    parts = PurePosixPath(source)
+    if parts.is_absolute() or ".." in parts.parts:
+        raise SystemExit(
+            f"{where}: field `source` {source!r} must be a path inside the build folder."
+        )
     kind = _text(entry, "kind", where)
     if kind not in get_args(Kind):
         raise SystemExit(
