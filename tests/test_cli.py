@@ -1,0 +1,197 @@
+"""Tests of the command line."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+import shashin.browser
+import shashin.cli
+from shashin.cli import main
+
+FIXTURE = Path(__file__).parent / "fixtures" / "two-pages.pdf"
+PDF_SHOTS = (
+    "  - {name: one, source: doc.pdf, kind: pdf, target: 1}\n"
+    "  - {name: two, source: doc.pdf, kind: pdf, target: 2}\n"
+)
+
+
+def git(root: Path, *args: str) -> None:
+    """Run a git command in `root`."""
+    subprocess.run(
+        ["git", "-C", str(root), *args],
+        check=True,
+        capture_output=True,
+        env={"PATH": os.environ["PATH"], "HOME": str(root)},
+    )
+
+
+def write_manifest(root: Path, shots: str = PDF_SHOTS, build: str = "_site") -> Path:
+    """Write a manifest with the given shots, and return its path."""
+    manifest = root / "shashin.yml"
+    manifest.write_text(
+        f"version: 1\nbuild: {build}\noutput: images\nshots:\n{shots}",
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def make_build(folder: Path) -> Path:
+    """Make a build folder that holds the PDF fixture as `doc.pdf`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(FIXTURE, folder / "doc.pdf")
+    return folder
+
+
+def make_repo(root: Path) -> Path:
+    """Make a git checkout with a tracked manifest, and return the manifest."""
+    git(root, "init", "-q")
+    manifest = write_manifest(root)
+    git(root, "add", "shashin.yml")
+    return manifest
+
+
+def test_capture_only_keeps_digest_and_orphans(tmp_path: Path) -> None:
+    """A partial run replaces its shots and leaves the rest of the output alone."""
+    manifest = write_manifest(tmp_path)
+    make_build(tmp_path / "_site")
+    output = tmp_path / "images"
+    output.mkdir()
+    (output / "inputs.sha256").write_text("old\n", encoding="utf-8")
+    (output / "orphan.png").write_bytes(b"orphan")
+
+    assert main(["capture", str(manifest), "--only", "two"]) == 0
+
+    with Image.open(output / "two.png") as image:
+        assert image.size == (220, 110)
+    assert not (output / "one.png").exists()
+    assert (output / "inputs.sha256").read_text(encoding="utf-8") == "old\n"
+    assert (output / "orphan.png").read_bytes() == b"orphan"
+
+
+def test_capture_only_unknown_name_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A name that no shot has stops the run and names the shot."""
+    manifest = write_manifest(tmp_path)
+    make_build(tmp_path / "_site")
+
+    assert main(["capture", str(manifest), "--only", "three"]) == 1
+    assert "three" in capsys.readouterr().err
+    assert not (tmp_path / "images").exists()
+
+
+def test_capture_build_option_replaces_the_build_folder(tmp_path: Path) -> None:
+    """`--build` takes the sources from another folder, and a full run writes the digest."""
+    manifest = make_repo(tmp_path)
+    other = make_build(tmp_path / "elsewhere")
+
+    assert main(["capture", str(manifest), "--build", str(other)]) == 0
+
+    output = tmp_path / "images"
+    assert sorted(p.name for p in output.iterdir()) == [
+        "inputs.sha256",
+        "one.png",
+        "two.png",
+    ]
+    assert main(["digest", str(manifest), "--check"]) == 0
+
+
+def test_capture_stops_before_any_capture_when_a_source_is_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A missing source stops the run before the first capture."""
+    shots = PDF_SHOTS + "  - {name: gone, source: gone.pdf, kind: pdf}\n"
+    manifest = write_manifest(tmp_path, shots)
+    make_build(tmp_path / "_site")
+
+    assert main(["capture", str(manifest), "--only", "one", "gone"]) == 1
+
+    error = capsys.readouterr().err
+    assert "gone" in error
+    assert str(tmp_path / "_site" / "gone.pdf") in error
+    assert not (tmp_path / "images").exists()
+
+
+def test_digest_check_exit_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`digest --check` exits 1 with no digest or a stale one, and 0 after `digest`."""
+    manifest = make_repo(tmp_path)
+
+    assert main(["digest", str(manifest), "--check"]) == 1
+    assert main(["digest", str(manifest)]) == 0
+    assert (tmp_path / "images" / "inputs.sha256").is_file()
+    assert main(["digest", str(manifest), "--check"]) == 0
+
+    manifest.write_text(manifest.read_text(encoding="utf-8") + "# edit\n")
+    capsys.readouterr()
+    assert main(["digest", str(manifest), "--check"]) == 1
+    assert "stale" in capsys.readouterr().err
+
+
+def test_check_lists_missing_prerequisites(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`check` names each missing prerequisite with the command to run."""
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shashin.cli, "find_browser", lambda _explicit: None)
+    monkeypatch.setattr(shashin.browser, "playwright_chromium_installed", lambda: False)
+    shots = (
+        "  - {name: t, source: a.typ, kind: typst}\n"
+        "  - {name: p, source: a.pdf, kind: pdf}\n"
+        "  - {name: d, source: a.docx, kind: docx}\n"
+        "  - {name: v, source: a.html, kind: video, steps: [{wait: 100}]}\n"
+    )
+    manifest = write_manifest(tmp_path, shots)
+
+    assert main(["check", str(manifest)]) == 1
+
+    output = capsys.readouterr().out
+    assert "playwright install chromium" in output
+    assert "ffmpeg" in output
+    assert "Docker" in output
+    assert "Quarto" in output
+
+
+def test_check_names_only_what_the_kinds_need(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A manifest of PDF shots needs no browser, Docker, ffmpeg or Quarto."""
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shashin.cli, "find_browser", lambda _explicit: None)
+    monkeypatch.setattr(shashin.browser, "playwright_chromium_installed", lambda: False)
+    manifest = write_manifest(tmp_path)
+
+    assert main(["check", str(manifest)]) == 0
+    assert "missing" not in capsys.readouterr().out
+
+
+def test_compare_exit_code_one_on_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`compare` exits 0 for matching folders and 1 with a message per failing file."""
+    baseline, candidate = tmp_path / "baseline", tmp_path / "candidate"
+    for folder in (baseline, candidate):
+        folder.mkdir()
+        Image.new("RGB", (10, 10), "white").save(folder / "a.png")
+
+    assert main(["compare", str(baseline), str(candidate)]) == 0
+
+    Image.new("RGB", (10, 10), "black").save(candidate / "a.png")
+    assert main(["compare", str(baseline), str(candidate)]) == 1
+    assert "a.png" in capsys.readouterr().err
+
+
+def test_unknown_command_exits_two() -> None:
+    """An unknown command is a usage error."""
+    with pytest.raises(SystemExit) as error:
+        main(["nope"])
+    assert error.value.code == 2

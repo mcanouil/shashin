@@ -2,6 +2,7 @@
 
 import glob
 import re
+import shutil
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,6 +14,38 @@ from shashin.publish import expected_file
 
 PPI = 110
 FONT_WARNING = re.compile(r"unknown font family:?\s*([^\n]*)")
+QUARTO_MINIMUM = (1, 12, 1)
+QUARTO_INSTALL = (
+    "Install Quarto 1.12.1 or newer from https://quarto.org/docs/get-started/, "
+    "then run the command again."
+)
+
+
+def require_quarto() -> None:
+    """Make sure that `quarto` is on `PATH` and is version 1.12.1 or newer.
+
+    Raises:
+        SystemExit: Quarto is missing, older, or prints no version.
+    """
+    found = shutil.which("quarto")
+    if found is None:
+        raise SystemExit(
+            f"Typst pages need Quarto, and `quarto` is not on PATH. {QUARTO_INSTALL}"
+        )
+    printed = subprocess.run(
+        [found, "--version"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", printed)
+    if match is None:
+        raise SystemExit(
+            f"Typst pages need Quarto, and {found} --version printed {printed!r}. "
+            f"{QUARTO_INSTALL}"
+        )
+    if tuple(int(part) for part in match.groups()) < QUARTO_MINIMUM:
+        raise SystemExit(
+            f"Typst pages need Quarto 1.12.1 or newer, and {found} is {printed}. "
+            f"{QUARTO_INSTALL}"
+        )
 
 
 def expand_fonts(manifest: Manifest) -> list[Path]:
