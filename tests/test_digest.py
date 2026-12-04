@@ -138,3 +138,32 @@ def test_committed_digest_is_current_detects_change(repo: Path) -> None:
     assert committed_digest_is_current(manifest)
     (repo / "docs" / "b.qmd").write_text("c\n", encoding="utf-8")
     assert not committed_digest_is_current(manifest)
+
+
+def test_digest_ignores_the_output_folder(repo: Path) -> None:
+    """Captures and the digest file inside an input do not change the digest."""
+    (repo / "shashin.yml").write_text(
+        MANIFEST.replace("[docs]", "[.]").replace(
+            "output: images", "output: docs/images"
+        ),
+        encoding="utf-8",
+    )
+    manifest = load(repo)
+    manifest.output.mkdir()
+    (manifest.output / "a.png").write_bytes(b"png")
+    (manifest.output / "inputs.sha256").write_text(
+        input_digest(manifest) + "\n", encoding="utf-8"
+    )
+    git(repo, "add", ".")
+    assert committed_digest_is_current(manifest)
+
+
+def test_digest_frames_each_file(repo: Path) -> None:
+    """A NUL byte in a file cannot imitate the start of the next record."""
+    (repo / "docs" / "a").write_bytes(b"X\0b\0")
+    git(repo, "add", ".")
+    joined = input_digest(load(repo))
+    (repo / "docs" / "a").write_bytes(b"X")
+    (repo / "docs" / "b").write_bytes(b"")
+    git(repo, "add", ".")
+    assert input_digest(load(repo)) != joined

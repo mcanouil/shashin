@@ -116,3 +116,14 @@ def test_second_full_run_removes_what_the_first_one_kept(
     (tmp_path / "staging").rmdir()
     publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
     assert not (manifest.output / "logo.png").exists()
+
+
+def test_full_run_ignores_a_folder_named_like_media(
+    manifest: Manifest, tmp_path: Path
+) -> None:
+    """A directory called `x.png` is not an orphan."""
+    manifest.output.mkdir()
+    (manifest.output / "inputs.sha256").write_text("old\n", encoding="utf-8")
+    (manifest.output / "x.png").mkdir()
+    publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
+    assert (manifest.output / "x.png").is_dir()

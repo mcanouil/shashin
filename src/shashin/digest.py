@@ -85,7 +85,9 @@ def input_digest(manifest: Manifest) -> str:
     Returns:
         The hex digest of the POSIX path, relative to `manifest.root`, and the
         bytes of each tracked file under `manifest.inputs`, plus the manifest
-        file itself, sorted by path.
+        file itself, sorted by path, each with its length. Files under
+        `manifest.output` never count, so the captures do not change the
+        digest that they record.
 
     Raises:
         SystemExit: An input or the manifest is outside `manifest.root`, or
@@ -94,12 +96,20 @@ def input_digest(manifest: Manifest) -> str:
     root = manifest.root
     wanted = [_relative(path, root) for path in manifest.inputs]
     manifest_file = _relative(manifest.path, root)
-    files = {file for file in _tracked_files(root, wanted) if (root / file).is_file()}
+    output = manifest.output.resolve()
+    files = {
+        file
+        for file in _tracked_files(root, wanted)
+        if (root / file).is_file()
+        and not (root / file).resolve().is_relative_to(output)
+    }
     files.add(manifest_file)
     digest = hashlib.sha256()
     for file in sorted(files, key=lambda f: f.as_posix()):
-        digest.update(file.as_posix().encode("utf-8") + b"\0")
-        digest.update((root / file).read_bytes() + b"\0")
+        name = file.as_posix().encode("utf-8")
+        content = (root / file).read_bytes()
+        digest.update(len(name).to_bytes(8, "big") + name)
+        digest.update(len(content).to_bytes(8, "big") + content)
     return digest.hexdigest()
 
 

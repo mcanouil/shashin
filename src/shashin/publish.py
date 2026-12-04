@@ -50,7 +50,7 @@ def publish(
     unlisted = sorted(
         file.name
         for file in output.iterdir()
-        if file.suffix in MEDIA_SUFFIXES and file.name not in named
+        if file.is_file() and file.suffix in MEDIA_SUFFIXES and file.name not in named
     )
     if digest is None:
         if unlisted:
