@@ -1,6 +1,7 @@
 """Tests of the Typst capture and the page trim."""
 
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -164,3 +165,49 @@ def test_font_entry_matching_nothing_fails(tmp_path: Path) -> None:
     manifest = manifest_for(tmp_path, "fonts: [missing/*]\n")
     with pytest.raises(SystemExit, match="missing"):
         expand_fonts(manifest)
+
+
+def fake_run(monkeypatch: pytest.MonkeyPatch, **result: object) -> None:
+    """Replace `subprocess.run` in the Typst module with a canned result."""
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        if "error" in result:
+            raise result["error"]  # type: ignore[misc]
+        return subprocess.CompletedProcess(
+            command,
+            int(result.get("returncode", 0)),  # type: ignore[call-overload]
+            stdout="",
+            stderr=str(result.get("stderr", "")),
+        )
+
+    monkeypatch.setattr("shashin.typst.subprocess.run", run)
+
+
+def test_font_warning_fails_even_when_compile_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fallback font stops the capture, whatever the exit code."""
+    manifest = manifest_for(tmp_path)
+    fake_run(monkeypatch, stderr="warning: unknown font family: some font\n")
+    with pytest.raises(SystemExit, match="some font"):
+        capture_typst(manifest, manifest.shots, tmp_path)
+
+
+def test_compile_failure_carries_the_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed compile stops with the shot and the Typst log."""
+    manifest = manifest_for(tmp_path)
+    fake_run(monkeypatch, returncode=1, stderr="error: file not found")
+    with pytest.raises(SystemExit, match=r"(?s)page.*file not found"):
+        capture_typst(manifest, manifest.shots, tmp_path)
+
+
+def test_missing_quarto_says_how_to_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without Quarto the message names Quarto and its version."""
+    manifest = manifest_for(tmp_path)
+    fake_run(monkeypatch, error=FileNotFoundError("quarto"))
+    with pytest.raises(SystemExit, match="Quarto 1.12.1"):
+        capture_typst(manifest, manifest.shots, tmp_path)
