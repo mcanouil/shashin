@@ -9,10 +9,10 @@ import re
 import shutil
 import subprocess
 import tempfile
-import time
 from collections.abc import Sequence
 from pathlib import Path
 
+from PIL import Image
 from playwright.sync_api import Browser, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
@@ -24,6 +24,19 @@ from shashin.web import load_page
 MAX_SECONDS = 15
 MAX_BYTES = 2_000_000
 STEP_TIMEOUT_MS = 30_000
+MARKER_SETTLE_MS = 300
+LEAD_MS = 100
+PROBE_FPS = 25
+MARKER_SCRIPT = """() => {
+  const marker = document.createElement("div");
+  marker.id = "shashin-marker";
+  marker.style.cssText =
+    "position:fixed;inset:0;z-index:2147483647;background:#ff00ff";
+  document.body.appendChild(marker);
+  return new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}"""
+UNMARKER_SCRIPT = 'document.getElementById("shashin-marker").remove()'
 DURATION = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
 
 
@@ -95,7 +108,7 @@ def check_limits(mp4: Path, shot: Shot, ffmpeg: Path) -> None:
     if size > MAX_BYTES:
         raise SystemExit(
             f"Shot {shot.name}: the video is {size / 1_000_000:.1f} MB, over the "
-            "2 MB limit. Use fewer steps or a smaller viewport."
+            f"{MAX_BYTES // 1_000_000} MB limit. Use fewer steps or a smaller viewport."
         )
     length = duration(mp4, ffmpeg)
     if length > MAX_SECONDS:
@@ -193,10 +206,12 @@ def _convert(webm: Path, mp4: Path, offset: float, ffmpeg: Path, shot: Shot) -> 
         )
 
 
-def _record(
-    chromium: Browser, origin: str, shot: Shot, folder: Path
-) -> tuple[Path, float]:
-    """Record one shot as WebM, and return the file and the load time in seconds."""
+def _record(chromium: Browser, origin: str, shot: Shot, folder: Path) -> Path:
+    """Record one shot as WebM and return the file.
+
+    A magenta marker covers the page while it loads and settles, and goes
+    away just before the first step, so `_start_of_steps` can find the cut.
+    """
     assert shot.viewport is not None
     width, height = shot.viewport.width, shot.viewport.height
     context = chromium.new_context(
@@ -207,16 +222,64 @@ def _record(
     )
     try:
         page = context.new_page()
-        started = time.monotonic()
         load_page(page, origin, shot)
-        offset = time.monotonic() - started
+        page.evaluate(MARKER_SCRIPT)
+        page.wait_for_timeout(MARKER_SETTLE_MS)
+        page.evaluate(UNMARKER_SCRIPT)
+        page.wait_for_timeout(LEAD_MS)
         try:
             run_steps(page, shot.steps)
         except SystemExit as error:
             raise SystemExit(f"Shot {shot.name}: {error}") from error
     finally:
         context.close()
-    return Path(page.video.path()), offset
+    return Path(page.video.path())
+
+
+def _start_of_steps(webm: Path, ffmpeg: Path, shot: Shot, folder: Path) -> float:
+    """Return the time in seconds of the first frame after the marker.
+
+    Playwright starts its clock at its first frame, so the wall clock cannot
+    tell where the load ends.
+
+    Raises:
+        SystemExit: The recording has no marker frame, or only marker frames.
+    """
+    frames = folder / "probe"
+    shutil.rmtree(frames, ignore_errors=True)
+    frames.mkdir()
+    result = subprocess.run(
+        [
+            str(ffmpeg),
+            "-v",
+            "error",
+            "-i",
+            str(webm),
+            "-vf",
+            f"fps={PROBE_FPS},scale=16:16",
+            str(frames / "%05d.png"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"Shot {shot.name}: ffmpeg could not read the recording: "
+            f"{result.stderr.strip()}"
+        )
+    seen = False
+    for number, frame in enumerate(sorted(frames.glob("*.png"))):
+        with Image.open(frame) as image:
+            red, green, blue = image.convert("RGB").getpixel((8, 8))
+        if red > 200 and green < 60 and blue > 200:
+            seen = True
+        elif seen:
+            return number / PROBE_FPS
+    raise SystemExit(
+        f"Shot {shot.name}: the recording has no frame where the page load ends. "
+        "Try again, or check that the page paints in the browser."
+    )
 
 
 def capture_video(
@@ -227,7 +290,8 @@ def capture_video(
 ) -> None:
     """Write one MP4 for each `video` shot into the staging folder.
 
-    The recording starts at the first step: the page load is cut from the start.
+    The recording starts at the first step: the page load is cut from the
+    start.
 
     Args:
         manifest: The manifest, whose build folder holds the rendered files.
@@ -250,7 +314,8 @@ def capture_video(
         chromium = pw.chromium.launch(executable_path=str(browser) if browser else None)
         try:
             for shot in shots:
-                webm, offset = _record(chromium, origin, shot, Path(scratch))
+                webm = _record(chromium, origin, shot, Path(scratch))
+                offset = _start_of_steps(webm, ffmpeg, shot, Path(scratch))
                 mp4 = staging / expected_file(shot)
                 _convert(webm, mp4, offset, ffmpeg, shot)
                 check_limits(mp4, shot, ffmpeg)
