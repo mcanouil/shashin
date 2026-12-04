@@ -1,0 +1,54 @@
+version: 1
+root: ..
+build: _site
+output: images
+base-path: /quarto-atelier
+fonts:
+  - ../_extensions/atelier/fonts
+inputs:
+  - ../_extensions
+  - _samples
+shots:
+  - name: docs-navbar-light
+    source: demos/docs-navbar/get-started.html
+    kind: html
+  - name: workshop-exercise-html
+    source: samples/blocks.html
+    kind: html
+    target: .atelier-exercise
+    scheme: dark
+    viewport:
+      width: 1200
+      height: 800
+  - name: formats-slide-section
+    source: samples/slides.html
+    kind: revealjs
+    target: "#/1"
+  - name: formats-typst-cover
+    source: samples/report-full.typ
+    kind: typst
+    target: 1
+    trim: true
+  - name: formats-pdf-page
+    source: samples/report.pdf
+    kind: pdf
+    target: "2"
+    trim:
+      margin: 10
+      header: 87
+      footer: 87
+  - name: formats-docx-page
+    source: samples/report.docx
+    kind: docx
+  - name: formats-pptx-slide
+    source: samples/slides.pptx
+    kind: pptx
+    target: 3
+  - name: docs-navbar-menu
+    source: demos/docs-navbar/get-started.html
+    kind: video
+    steps:
+      - wait: 500
+      - click: "#navbar-toggle"
+      - press: Escape
+      - scroll: 400
