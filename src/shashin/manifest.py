@@ -4,7 +4,6 @@ The reader checks the fields only.
 It does not look for the rendered files: the `capture` command does that.
 """
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
@@ -18,17 +17,6 @@ Action = Literal["click", "press", "scroll", "wait"]
 VERSION = 1
 WEB_KINDS: tuple[Kind, ...] = ("html", "revealjs", "video")
 PAGED_KINDS: tuple[Kind, ...] = ("typst", "pdf", "docx", "pptx")
-TOP_KEYS = (
-    "version",
-    "root",
-    "build",
-    "output",
-    "base-path",
-    "fonts",
-    "inputs",
-    "shots",
-)
-SHOT_KEYS = ("name", "source", "kind", "target", "scheme", "viewport", "trim", "steps")
 TRIM_KEYS = ("margin", "header", "footer")
 VIEWPORT_KEYS = ("width", "height")
 
@@ -65,6 +53,10 @@ class Viewport:
 
     width: int
     height: int
+
+
+PAGE_VIEWPORT = Viewport(1440, 900)
+DECK_VIEWPORT = Viewport(1280, 720)
 
 
 @dataclass(frozen=True)
@@ -164,8 +156,9 @@ FIELDS: tuple[tuple[str, str], ...] = (
         "shots.viewport",
         (
             "The browser window as `{width, height}` in pixels, for `html`, "
-            "`revealjs` and `video` only. The default is 1440x900, or 1280x720 "
-            "for `revealjs`."
+            "`revealjs` and `video` only. "
+            f"The default is {PAGE_VIEWPORT.width}x{PAGE_VIEWPORT.height}, or "
+            f"{DECK_VIEWPORT.width}x{DECK_VIEWPORT.height} for `revealjs`."
         ),
     ),
     (
@@ -173,7 +166,7 @@ FIELDS: tuple[tuple[str, str], ...] = (
         (
             "`true`, or `{margin, header, footer}` in pixels, to crop the page to "
             "its content, for `typst`, `pdf`, `docx` and `pptx` only. "
-            "`true` keeps a margin of 24 and no header or footer band. "
+            f"`true` keeps a margin of {Trim.margin} and no header or footer band. "
             "The default is no crop."
         ),
     ),
@@ -185,6 +178,10 @@ FIELDS: tuple[tuple[str, str], ...] = (
             "`wait: <milliseconds>`. The default is no action."
         ),
     ),
+)
+TOP_KEYS = tuple(name for name, _ in FIELDS if "." not in name)
+SHOT_KEYS = tuple(
+    name.removeprefix("shots.") for name, _ in FIELDS if name.startswith("shots.")
 )
 
 
@@ -228,7 +225,7 @@ def read_manifest(path: Path) -> Manifest:
     output = _resolve(folder, _text(data, "output", where))
     base_path = _base_path(data, where)
     fonts = tuple(
-        os.path.normpath(folder / item) for item in _text_list(data, "fonts", where)
+        str(_resolve(folder, item)) for item in _text_list(data, "fonts", where)
     )
     inputs = tuple(_resolve(folder, item) for item in _text_list(data, "inputs", where))
     for item in inputs:
@@ -308,12 +305,9 @@ def _read_shot(entry: Any, where: str) -> Shot:
 def _target(entry: dict[str, Any], kind: Kind, where: str) -> str:
     if kind in PAGED_KINDS:
         value = entry.get("target", 1)
-        text = str(value) if type(value) is int else value
-        if not isinstance(text, str) or not text.isdecimal() or int(text) < 1:
-            raise SystemExit(
-                f"{where}: field `target` {value!r} must be a page number from 1."
-            )
-        return str(int(text))
+        if isinstance(value, str) and value.strip().isdecimal():
+            value = int(value)
+        return str(_number({"target": value}, "target", where, minimum=1))
     target = _text(entry, "target", where, default="page")
     if kind == "revealjs" and target != "page" and not target.startswith("#/"):
         raise SystemExit(
@@ -329,7 +323,7 @@ def _target(entry: dict[str, Any], kind: Kind, where: str) -> str:
 def _viewport(entry: dict[str, Any], kind: Kind, where: str) -> Viewport:
     value = entry.get("viewport")
     if value is None:
-        return Viewport(1280, 720) if kind == "revealjs" else Viewport(1440, 900)
+        return DECK_VIEWPORT if kind == "revealjs" else PAGE_VIEWPORT
     if not isinstance(value, dict):
         raise SystemExit(
             f"{where}: field `viewport` must be a mapping with width and height."
@@ -354,12 +348,11 @@ def _trim(entry: dict[str, Any], where: str) -> Trim | None:
         )
     context = f"{where}, field `trim`"
     _check_keys(value, TRIM_KEYS, context)
-    defaults = Trim()
-    margin, header, footer = (
-        _number(value, key, context, minimum=0, default=getattr(defaults, key))
-        for key in TRIM_KEYS
+    return Trim(
+        margin=_number(value, "margin", context, minimum=0, default=Trim.margin),
+        header=_number(value, "header", context, minimum=0, default=Trim.header),
+        footer=_number(value, "footer", context, minimum=0, default=Trim.footer),
     )
-    return Trim(margin, header, footer)
 
 
 def _steps(entry: dict[str, Any], where: str) -> tuple[Step, ...]:
@@ -381,13 +374,12 @@ def _steps(entry: dict[str, Any], where: str) -> tuple[Step, ...]:
             if not isinstance(value, str) or not value.strip():
                 raise SystemExit(f"{context}: {action} needs a non-empty text value.")
             value = value.strip()
-        elif type(value) is not int or (action == "wait" and value < 0):
-            kind = (
-                "a number of milliseconds from 0"
-                if action == "wait"
-                else "a whole number of pixels"
+        elif action == "wait":
+            value = _number(item, action, context, minimum=0)
+        elif type(value) is not int:
+            raise SystemExit(
+                f"{context}: `scroll` must be a whole number, not {value!r}."
             )
-            raise SystemExit(f"{context}: {action} needs {kind}, not {value!r}.")
         steps.append(Step(cast(Action, action), value))
     return tuple(steps)
 
@@ -428,7 +420,7 @@ def _number(
     value = data.get(key, default)
     if type(value) is not int or value < minimum:
         raise SystemExit(
-            f"{where}: {key} must be a whole number from {minimum}, not {value!r}."
+            f"{where}: `{key}` must be a whole number from {minimum}, not {value!r}."
         )
     return value
 

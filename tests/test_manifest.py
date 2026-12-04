@@ -17,6 +17,7 @@ from shashin.manifest import (
 FIXTURES = Path(__file__).parent / "fixtures"
 
 HEADER = "version: 1\nbuild: _site\noutput: images\nshots:\n"
+VALID_SHOT = "  - {name: a, source: a.html, kind: html}\n"
 
 
 def write(tmp_path: Path, shots: str, header: str = HEADER) -> Path:
@@ -135,9 +136,7 @@ def test_reads_valid_manifest() -> None:
 
 
 def test_defaults_of_optional_top_keys(tmp_path: Path) -> None:
-    manifest = read_manifest(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n")
-    )
+    manifest = read_manifest(write(tmp_path, VALID_SHOT))
     assert manifest.base_path == ""
     assert manifest.fonts == ()
     assert manifest.inputs == ()
@@ -212,10 +211,8 @@ def test_rejects_empty_field(tmp_path: Path, shot: str, field: str) -> None:
 
 
 def test_rejects_empty_top_field(tmp_path: Path) -> None:
-    header = "version: 1\nbuild: ''\noutput: images\nshots:\n"
-    message = fails(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n", header)
-    )
+    header = HEADER.replace("build: _site", "build: ''")
+    message = fails(write(tmp_path, VALID_SHOT, header))
     assert "`build`" in message
 
 
@@ -235,19 +232,15 @@ def test_rejects_unknown_key(tmp_path: Path, shot: str) -> None:
 
 
 def test_rejects_unknown_top_key(tmp_path: Path) -> None:
-    header = "version: 1\nbuild: _site\noutput: images\nbrowser: chrome\nshots:\n"
-    message = fails(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n", header)
-    )
+    header = HEADER.replace("shots:", "browser: chrome\nshots:")
+    message = fails(write(tmp_path, VALID_SHOT, header))
     assert "browser" in message
 
 
 @pytest.mark.parametrize("version", ["2", "'1'", "true"])
 def test_rejects_wrong_version(tmp_path: Path, version: str) -> None:
-    header = f"version: {version}\nbuild: _site\noutput: images\nshots:\n"
-    message = fails(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n", header)
-    )
+    header = HEADER.replace("version: 1", f"version: {version}")
+    message = fails(write(tmp_path, VALID_SHOT, header))
     assert "`version`" in message
 
 
@@ -282,12 +275,8 @@ def test_rejects_bad_value(tmp_path: Path, shot: str, field: str) -> None:
 
 
 def test_rejects_input_outside_root(tmp_path: Path) -> None:
-    header = (
-        "version: 1\nbuild: _site\noutput: images\ninputs: [../elsewhere]\nshots:\n"
-    )
-    message = fails(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n", header)
-    )
+    header = HEADER.replace("shots:", "inputs: [../elsewhere]\nshots:")
+    message = fails(write(tmp_path, VALID_SHOT, header))
     assert "`inputs`" in message
 
 
@@ -309,9 +298,7 @@ def test_paths_resolve_against_the_manifest_folder(tmp_path: Path) -> None:
         "version: 1\nroot: ..\nbuild: _site\noutput: ../images\n"
         "fonts: ['fonts/*.ttf']\ninputs: [_samples, ../src]\nshots:\n"
     )
-    manifest = read_manifest(
-        write(folder, "  - {name: a, source: a.html, kind: html}\n", header)
-    )
+    manifest = read_manifest(write(folder, VALID_SHOT, header))
     assert manifest.root == tmp_path.resolve()
     assert manifest.build == folder.resolve() / "_site"
     assert manifest.output == tmp_path.resolve() / "images"
@@ -323,9 +310,7 @@ def test_paths_resolve_against_the_manifest_folder(tmp_path: Path) -> None:
 
 
 def test_root_defaults_to_the_manifest_folder(tmp_path: Path) -> None:
-    manifest = read_manifest(
-        write(tmp_path, "  - {name: a, source: a.html, kind: html}\n")
-    )
+    manifest = read_manifest(write(tmp_path, VALID_SHOT))
     assert manifest.root == tmp_path.resolve()
 
 
