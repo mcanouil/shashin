@@ -7,9 +7,8 @@ import pypdfium2 as pdfium
 
 from shashin.manifest import Manifest, Shot
 from shashin.publish import expected_file
-from shashin.typst import trim
+from shashin.typst import PPI, trim
 
-PPI = 110
 POINTS_PER_INCH = 72
 
 
