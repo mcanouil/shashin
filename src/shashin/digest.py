@@ -114,6 +114,17 @@ def input_digest(manifest: Manifest) -> str:
     return digest.hexdigest()
 
 
+def write_digest(output: Path, digest: str) -> None:
+    """Write a digest to `inputs.sha256` in an output folder, which it creates.
+
+    Args:
+        output: The output folder of the manifest.
+        digest: The value of `input_digest`.
+    """
+    output.mkdir(parents=True, exist_ok=True)
+    (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
+
+
 def committed_digest_is_current(manifest: Manifest) -> bool:
     """Tell whether the committed digest matches the current inputs.
 

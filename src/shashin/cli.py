@@ -10,7 +10,12 @@ from typing import get_args
 
 from shashin.browser import find_browser, require_chromium
 from shashin.compare import compare_folders
-from shashin.digest import DIGEST_FILE, committed_digest_is_current, input_digest
+from shashin.digest import (
+    DIGEST_FILE,
+    committed_digest_is_current,
+    input_digest,
+    write_digest,
+)
 from shashin.manifest import Kind, Manifest, Shot, check_sources, read_manifest
 from shashin.office import OFFICE_KINDS, capture_office, require_docker
 from shashin.pdf import capture_pdf
@@ -22,12 +27,12 @@ from shashin.web import PAGE_KINDS, capture_web
 BROWSER_KINDS: tuple[Kind, ...] = (*PAGE_KINDS, "video")
 
 
-def missing_prerequisites(kinds: set[Kind], browser: str | None) -> list[str]:
+def missing_prerequisites(kinds: set[Kind], browser: Path | None) -> list[str]:
     """Return one message for each missing tool that the kinds need.
 
     Args:
         kinds: The kinds of the shots to capture.
-        browser: The `--browser` path, or `None`.
+        browser: The result of `find_browser`.
 
     Returns:
         The messages, each with the command to run. The list is empty when
@@ -35,7 +40,7 @@ def missing_prerequisites(kinds: set[Kind], browser: str | None) -> list[str]:
     """
     checks: list[Callable[[], object]] = []
     if kinds & set(BROWSER_KINDS):
-        checks.append(lambda: require_chromium(find_browser(browser)))
+        checks.append(lambda: require_chromium(browser))
     if "video" in kinds:
         checks.append(find_ffmpeg)
     if kinds & set(OFFICE_KINDS):
@@ -65,6 +70,11 @@ def _select(manifest: Manifest, only: Sequence[str] | None) -> tuple[Shot, ...]:
     return tuple(shot for shot in manifest.shots if shot.name in only)
 
 
+def _browser(kinds: set[Kind], explicit: str | None) -> Path | None:
+    """Look for a browser only when a kind needs one."""
+    return find_browser(explicit) if kinds & set(BROWSER_KINDS) else None
+
+
 def _capture(args: argparse.Namespace) -> int:
     manifest = read_manifest(Path(args.manifest))
     if args.build is not None:
@@ -72,11 +82,11 @@ def _capture(args: argparse.Namespace) -> int:
     shots = _select(manifest, args.only)
     check_sources(manifest, shots, *get_args(Kind))
     kinds = {shot.kind for shot in shots}
-    missing = missing_prerequisites(kinds, args.browser)
+    browser = _browser(kinds, args.browser)
+    missing = missing_prerequisites(kinds, browser)
     if missing:
         raise SystemExit("\n".join(missing))
     digest = None if args.only else input_digest(manifest)
-    browser = find_browser(args.browser) if kinds & set(BROWSER_KINDS) else None
 
     def of_kind(*wanted: Kind) -> list[Shot]:
         return [shot for shot in shots if shot.kind in wanted]
@@ -110,8 +120,7 @@ def _digest(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(f"{input_digest(manifest)}\n", encoding="utf-8")
+    write_digest(manifest.output, input_digest(manifest))
     print(f"[shashin] Wrote {file}")
     return 0
 
@@ -128,7 +137,8 @@ def _compare(args: argparse.Namespace) -> int:
 
 def _check(args: argparse.Namespace) -> int:
     manifest = read_manifest(Path(args.manifest))
-    missing = missing_prerequisites({shot.kind for shot in manifest.shots}, None)
+    kinds = {shot.kind for shot in manifest.shots}
+    missing = missing_prerequisites(kinds, _browser(kinds, None))
     for message in missing:
         print(f"missing: {message}")
     if missing:

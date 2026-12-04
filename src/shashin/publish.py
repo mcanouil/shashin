@@ -4,7 +4,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from shashin.digest import DIGEST_FILE
+from shashin.digest import DIGEST_FILE, write_digest
 from shashin.manifest import Manifest, Shot
 
 MEDIA_SUFFIXES = (".png", ".mp4")
@@ -66,6 +66,6 @@ def publish(
                 f"{output} now holds {DIGEST_FILE}, so shashin owns it "
                 "and the next full run removes them. Move them elsewhere first."
             )
-        (output / DIGEST_FILE).write_text(f"{digest}\n", encoding="utf-8")
+        write_digest(output, digest)
     count = len(shots)
     print(f"[shashin] {count} file{'' if count == 1 else 's'} in {output}")

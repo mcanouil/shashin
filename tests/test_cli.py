@@ -54,6 +54,14 @@ def make_repo(root: Path) -> Path:
     return manifest
 
 
+@pytest.fixture
+def no_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide every browser and every command on `PATH`."""
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shashin.cli, "find_browser", lambda _explicit: None)
+    monkeypatch.setattr(shashin.browser, "playwright_chromium_installed", lambda: False)
+
+
 def test_capture_only_keeps_digest_and_orphans(tmp_path: Path) -> None:
     """A partial run replaces its shots and leaves the rest of the output alone."""
     manifest = write_manifest(tmp_path)
@@ -133,15 +141,12 @@ def test_digest_check_exit_codes(
     assert "stale" in capsys.readouterr().err
 
 
+@pytest.mark.usefixtures("no_tools")
 def test_check_lists_missing_prerequisites(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """`check` names each missing prerequisite with the command to run."""
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    monkeypatch.setattr(shashin.cli, "find_browser", lambda _explicit: None)
-    monkeypatch.setattr(shashin.browser, "playwright_chromium_installed", lambda: False)
     shots = (
         "  - {name: t, source: a.typ, kind: typst}\n"
         "  - {name: p, source: a.pdf, kind: pdf}\n"
@@ -159,15 +164,12 @@ def test_check_lists_missing_prerequisites(
     assert "Quarto" in output
 
 
+@pytest.mark.usefixtures("no_tools")
 def test_check_names_only_what_the_kinds_need(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A manifest of PDF shots needs no browser, Docker, ffmpeg or Quarto."""
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    monkeypatch.setattr(shashin.cli, "find_browser", lambda _explicit: None)
-    monkeypatch.setattr(shashin.browser, "playwright_chromium_installed", lambda: False)
     manifest = write_manifest(tmp_path)
 
     assert main(["check", str(manifest)]) == 0
