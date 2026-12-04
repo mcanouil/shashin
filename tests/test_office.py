@@ -21,7 +21,18 @@ from shashin.office import (
     run_command,
 )
 
-DOCKER = shutil.which("docker") is not None
+
+def docker_is_running() -> bool:
+    """Return whether the `docker` command exists and its daemon answers."""
+    if shutil.which("docker") is None:
+        return False
+    return (
+        subprocess.run(["docker", "info"], capture_output=True, check=False).returncode
+        == 0
+    )
+
+
+DOCKER = docker_is_running()
 
 CONTENT_TYPES = (
     '<?xml version="1.0" encoding="UTF-8"?>'
@@ -253,6 +264,32 @@ def test_page_out_of_range_names_the_shot_and_the_source(
         capture_office(manifest, manifest.shots, tmp_path, "1.2.3")
 
 
+def test_a_shared_document_is_converted_one_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest = manifest_for(
+        tmp_path,
+        "  - name: a\n    source: doc.docx\n    kind: docx\n"
+        "  - name: b\n    source: doc.docx\n    kind: docx\n    target: '2'\n"
+        "  - name: c\n    source: other.docx\n    kind: docx\n",
+    )
+    shutil.copy(manifest.build / "doc.docx", manifest.build / "other.docx")
+    pdf = Path(__file__).parent / "fixtures" / "two-pages.pdf"
+    converted: list[str] = []
+
+    def fake_convert(source: Path, _workdir: Path, _version: str) -> Path:
+        converted.append(source.name)
+        return pdf
+
+    monkeypatch.setattr(office, "ensure_image", lambda _version: None)
+    monkeypatch.setattr(office, "convert_to_pdf", fake_convert)
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    capture_office(manifest, manifest.shots, staging, "1.2.3")
+    assert converted == ["doc.docx", "other.docx"]
+    assert sorted(p.name for p in staging.iterdir()) == ["a.png", "b.png", "c.png"]
+
+
 def test_build_announces_itself(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,7 +358,9 @@ def office_image() -> Iterator[str]:
     )
 
 
-@pytest.mark.skipif(not DOCKER, reason="Docker is not installed")
+@pytest.mark.skipif(
+    not DOCKER, reason="Docker is not installed or its daemon is not running"
+)
 def test_docx_page_one_to_png(tmp_path: Path, office_image: str) -> None:
     manifest = manifest_for(
         tmp_path,
@@ -338,7 +377,9 @@ def test_docx_page_one_to_png(tmp_path: Path, office_image: str) -> None:
     assert pdf.stat().st_uid == os.getuid()
 
 
-@pytest.mark.skipif(not DOCKER, reason="Docker is not installed")
+@pytest.mark.skipif(
+    not DOCKER, reason="Docker is not installed or its daemon is not running"
+)
 def test_pptx_slides_to_png(tmp_path: Path, office_image: str) -> None:
     build = tmp_path / "_site"
     build.mkdir()
