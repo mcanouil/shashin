@@ -1,33 +1,76 @@
-# shashin
+# Shashin
 
-shashin captures rendered documents and pages as images, and interactions as short screencasts, from one YAML manifest.
-It handles HTML pages, Reveal.js slides, Typst pages, PDF pages, Word and PowerPoint documents, and MP4 screencasts of a page.
+Capture rendered **documents and pages** as images, and page interactions as short screencasts.
 
-shashin captures output that already exists.
-It never renders a site, so render it first, then capture.
+_Shashin_ (写真) is Japanese for photograph.
+It turns HTML pages, Reveal.js slides, Typst pages, PDF pages, and Word and PowerPoint documents into PNG images, and a page interaction into an MP4 screencast, from one YAML manifest.
 
-## Installation
+Documentation: <https://m.canouil.dev/shashin/>.
 
-shashin runs with [`uv`](https://docs.astral.sh/uv/), with no install step:
+## Quick look
 
-```bash
-uvx --from git+https://github.com/mcanouil/shashin@<tag> shashin --help
+A manifest lists the folders and one entry for each shot:
+
+```yaml
+version: 1
+build: _site
+output: assets/gallery
+base-path: /my-site
+inputs:
+  - docs
+shots:
+  - name: home-dark
+    source: index.html
+    kind: html
+    scheme: dark
+  - name: slides-title
+    source: slides.html
+    kind: revealjs
+    target: "#/0"
+  - name: report-cover
+    source: report.typ
+    kind: typst
+    target: "1"
 ```
 
-Replace `<tag>` with a release tag or a commit.
-Pin it in your capture script, so that every run uses the same version.
+Run the commands with `uvx`, with no install step:
 
-## Documentation
+```bash
+uvx --from git+https://github.com/mcanouil/shashin@0.1.0 shashin check shashin.yml
+uvx --from git+https://github.com/mcanouil/shashin@0.1.0 shashin capture shashin.yml
+```
 
-The documentation site at <https://m.canouil.dev/shashin/> has the guides and the reference:
+`check` reads the manifest and lists the tools that its shots need.
+`capture` writes one file for each shot into `output`, and records a digest of the inputs in `inputs.sha256`, so a stale image is easy to spot.
+`compare` checks two folders of images pixel by pixel, and `digest --check` tells you whether the committed digest is still current.
 
-- [Install](https://m.canouil.dev/shashin/install.html) and [prerequisites](https://m.canouil.dev/shashin/prerequisites.html).
-- [The manifest](https://m.canouil.dev/shashin/manifest.html) and [examples](https://m.canouil.dev/shashin/examples.html) of each kind of shot.
-- The [commands](https://m.canouil.dev/shashin/reference/commands.html) and the [manifest keys](https://m.canouil.dev/shashin/reference/manifest.html).
+Shashin captures output that already exists.
+It never renders a site and never installs a tool, so render first, then capture.
+Pin the tag in your capture script, so that every run uses the same version.
 
-Run `shashin --help` for the commands, and `shashin check shashin.yml` to see which tools a manifest needs.
+## Dependencies
 
-## Licence
+Each kind of shot needs one tool, and `shashin check` names the ones that your manifest needs:
 
-MIT.
-Please report bugs and ask questions on the [issue tracker](https://github.com/mcanouil/shashin/issues).
+- `html`, `revealjs` and `video`: a Chromium-based browser, found from `CHROME_PATH` or installed with Playwright.
+- `typst`: Quarto 1.12.1 or newer.
+- `docx` and `pptx`: Docker, running.
+- `video`: `ffmpeg` with the `libx264` encoder.
+- The digest: git, and a checkout of the repository.
+
+The [prerequisites page](https://m.canouil.dev/shashin/prerequisites.html) gives the install commands.
+
+## Contributing
+
+Bug reports and questions are welcome on the [issue tracker](https://github.com/mcanouil/shashin/issues).
+
+## Citation
+
+If you use _Shashin_ in your work, cite it.
+Citation metadata is provided in [`CITATION.cff`](CITATION.cff).
+GitHub renders it via the "Cite this repository" widget on the repository sidebar.
+
+## License
+
+This project is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
