@@ -11,12 +11,23 @@ on:
           - patch
           - minor
           - major
+      quarto:
+        type: choice
+        description: "Quarto version for the documentation website"
+        default: "auto"
+        options:
+          - "auto"
+          - "release"
+          - "pre-release"
 
 permissions:
   contents: read
 
+# A release bumps a version, opens a pull request and creates a tag, so two at
+# once would race over all three. Queue rather than cancel: a cancelled release
+# leaves the bump branch and its pull request behind.
 concurrency:
-  group: release
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
@@ -24,16 +35,19 @@ jobs:
     name: Bump ${{ inputs.bump }}, merge, release
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Every write goes through the App token, so GITHUB_TOKEN only has to clone.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
+      # The release event of the App token is what starts the other workflows,
+      # which the default token would not do.
       - name: Get the token
         id: token
         uses: mcanouil/release-actions/token@v1
         with:
           app-id: ${{ vars.APP_ID }}
           app-key: ${{ secrets.APP_KEY }}
+          require-app: true
 
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -77,6 +91,7 @@ jobs:
           tag: ${{ steps.bump.outputs.version }}
           target: ${{ steps.land.outputs.sha }}
           generate-notes: true
+          token: ${{ steps.token.outputs.token }}
 
       - name: Release on GitHub
         uses: mcanouil/release-actions/release@v1
@@ -85,3 +100,17 @@ jobs:
           body-file: ${{ steps.notes.outputs.body-file }}
           target: ${{ steps.land.outputs.sha }}
           latest: true
+          token: ${{ steps.token.outputs.token }}
+
+  # The documentation website is rendered from the latest version tag, which the
+  # job above has just created.
+  pages:
+    name: Deploy the documentation website
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: mcanouil/quarto-workflows/.github/workflows/pages.yml@v2
+    with:
+      quarto: ${{ inputs.quarto }}
