@@ -23,16 +23,16 @@ on:
 permissions:
   contents: read
 
-# A release bumps a version, opens a pull request and creates a tag, so two at
-# once would race over all three. Queue rather than cancel: a cancelled release
-# leaves the bump branch and its pull request behind.
+# A release bumps a version on main and creates a tag, so two at once would
+# race over both. Queue rather than cancel: a cancelled release can leave the
+# bump on main with no release behind it.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Bump ${{ inputs.bump }}, merge, release
+    name: Bump ${{ inputs.bump }}, push, release
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Every write goes through the App token, so GITHUB_TOKEN only has to clone.
@@ -76,11 +76,10 @@ jobs:
         id: land
         uses: mcanouil/release-actions/land@v1
         with:
-          mode: pull-request
+          mode: push
           files: ${{ steps.bump.outputs.files }}
           version: ${{ steps.bump.outputs.version }}
           message: "chore: release ${{ steps.bump.outputs.version }}"
-          body: "Automated ${{ inputs.bump }} bump: `${{ steps.bump.outputs.previous }}` to `${{ steps.bump.outputs.version }}`."
           token: ${{ steps.token.outputs.token }}
 
       - name: Compose the release body
