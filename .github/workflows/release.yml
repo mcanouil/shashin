@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version component to bump
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Bump ${{ inputs.bump }}, merge, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Get the token
+        id: token
+        uses: mcanouil/release-actions/token@v1
+        with:
+          app-id: ${{ vars.APP_ID }}
+          app-key: ${{ secrets.APP_KEY }}
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ steps.token.outputs.token }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      # An empty Unreleased section in CHANGELOG.md stops the release here.
+      - name: Bump the version
+        id: bump
+        uses: mcanouil/release-actions/bump@v1
+        with:
+          bump: ${{ inputs.bump }}
+          ecosystems: citation
+          targets: |
+            - file: pyproject.toml
+              pattern: '^version = "{version}"$'
+              source: true
+          after-bump: uv lock
+          token: ${{ steps.token.outputs.token }}
+
+      - name: Land the bump
+        id: land
+        uses: mcanouil/release-actions/land@v1
+        with:
+          mode: pull-request
+          files: ${{ steps.bump.outputs.files }}
+          version: ${{ steps.bump.outputs.version }}
+          message: "chore: release ${{ steps.bump.outputs.version }}"
+          body: "Automated ${{ inputs.bump }} bump: `${{ steps.bump.outputs.previous }}` to `${{ steps.bump.outputs.version }}`."
+          token: ${{ steps.token.outputs.token }}
+
+      - name: Compose the release body
+        id: notes
+        uses: mcanouil/release-actions/notes@v1
+        with:
+          notes-file: ${{ steps.bump.outputs.notes-file }}
+          tag: ${{ steps.bump.outputs.version }}
+          target: ${{ steps.land.outputs.sha }}
+          generate-notes: true
+
+      - name: Release on GitHub
+        uses: mcanouil/release-actions/release@v1
+        with:
+          version: ${{ steps.bump.outputs.version }}
+          body-file: ${{ steps.notes.outputs.body-file }}
+          target: ${{ steps.land.outputs.sha }}
+          latest: true
