@@ -190,3 +190,29 @@ def test_unreadable_committed_digest_is_not_current(repo: Path) -> None:
     manifest.output.mkdir()
     (manifest.output / "inputs.sha256").write_bytes(b"\xff\xfe")
     assert not committed_digest_is_current(manifest)
+
+
+def test_digest_counts_inputs_inside_the_build_folder(repo: Path) -> None:
+    """A site that builds in its source folder still digests its sources."""
+    (repo / "shashin.yml").write_text(
+        MANIFEST.replace("build: _site", "build: docs").replace(
+            "output: images", "output: docs/images"
+        ),
+        encoding="utf-8",
+    )
+    before = input_digest(load(repo))
+    (repo / "docs" / "b.qmd").write_text("c\n", encoding="utf-8")
+    assert input_digest(load(repo)) != before
+
+
+def test_digest_ignores_the_output_folder_inside_an_input(repo: Path) -> None:
+    """The images that a capture writes never change the digest that records them."""
+    (repo / "shashin.yml").write_text(
+        MANIFEST.replace("output: images", "output: docs/images"), encoding="utf-8"
+    )
+    (repo / "docs" / "images").mkdir()
+    (repo / "docs" / "images" / "a.png").write_text("x", encoding="utf-8")
+    git(repo, "add", ".")
+    before = input_digest(load(repo))
+    (repo / "docs" / "images" / "a.png").write_text("y", encoding="utf-8")
+    assert input_digest(load(repo)) == before

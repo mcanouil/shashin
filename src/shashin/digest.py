@@ -91,8 +91,10 @@ def input_digest(manifest: Manifest) -> str:
         The hex digest of the POSIX path, relative to `manifest.root`, and the
         bytes of each tracked file under `manifest.inputs`, plus the manifest
         file itself, sorted by path, each with its length. Files under
-        `manifest.build` and `manifest.output` never count, so the captures do not change the
-        digest that they record.
+        `manifest.output` never count, so the captures do not change the
+        digest that they record. Files under `manifest.build` never count
+        either, unless `manifest.build` is an input or holds one: a site can
+        build in its source folder.
 
     Raises:
         SystemExit: An input or the manifest is outside `manifest.root`, or
@@ -101,7 +103,11 @@ def input_digest(manifest: Manifest) -> str:
     root = manifest.root
     wanted = [_relative(path, root) for path in manifest.inputs]
     manifest_file = _relative(manifest.path, root)
-    skipped = (manifest.output.resolve(), manifest.build.resolve())
+    build = manifest.build.resolve()
+    builds_in_sources = any(
+        path.resolve().is_relative_to(build) for path in manifest.inputs
+    )
+    skipped = (manifest.output.resolve(),) + (() if builds_in_sources else (build,))
     files = {
         file
         for file in _tracked_files(root, wanted)
