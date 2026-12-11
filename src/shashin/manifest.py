@@ -181,7 +181,9 @@ FIELDS: tuple[tuple[str, str], ...] = (
     (
         "shots.steps",
         (
-            "The actions of a `video`, in order. Each item has one key: "
+            "The actions of an `html`, `revealjs` or `video` shot, in order. "
+            "A still is taken after the last action, once the page stops "
+            "moving. Each item has one key: "
             "`click: <selector>`, `press: <key>`, `scroll: <pixels>` or "
             "`wait: <milliseconds>`. The default is no action."
         ),
@@ -328,7 +330,7 @@ def _read_shot(entry: Any, where: str) -> Shot:
         ("scheme", WEB_KINDS),
         ("viewport", WEB_KINDS),
         ("trim", PAGED_KINDS),
-        ("steps", ("video",)),
+        ("steps", WEB_KINDS),
     ):
         if key in entry and kind not in kinds:
             raise SystemExit(
@@ -347,7 +349,7 @@ def _read_shot(entry: Any, where: str) -> Shot:
         scheme = cast(Scheme, scheme_text)
         viewport = _viewport(entry, kind, where)
     trim = _trim(entry, where) if kind in PAGED_KINDS else None
-    steps = _steps(entry, where) if kind == "video" else ()
+    steps = _steps(entry, where) if kind in WEB_KINDS else ()
     return Shot(name, source, kind, target, scheme, viewport, trim, steps)
 
 

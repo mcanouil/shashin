@@ -24,6 +24,6 @@ Every path is relative to the folder of the manifest.
 | `shots.scheme` | `light` or `dark`, for `html`, `revealjs` and `video` only. The default is `light`. |
 | `shots.viewport` | The browser window as `{width, height}` in pixels, for `html`, `revealjs` and `video` only. The default is 1440x900, or 1280x720 for `revealjs`. |
 | `shots.trim` | `true`, or `{margin, header, footer}` in pixels, to crop the page to its content, for `typst`, `pdf`, `docx` and `pptx` only. `true` keeps a margin of 24 and no header or footer band. The default is no crop. |
-| `shots.steps` | The actions of a `video`, in order. Each item has one key: `click: <selector>`, `press: <key>`, `scroll: <pixels>` or `wait: <milliseconds>`. The default is no action. |
+| `shots.steps` | The actions of an `html`, `revealjs` or `video` shot, in order. A still is taken after the last action, once the page stops moving. Each item has one key: `click: <selector>`, `press: <key>`, `scroll: <pixels>` or `wait: <milliseconds>`. The default is no action. |
 
 : Manifest keys. {.striped .hover tbl-colwidths="[22,78]"}

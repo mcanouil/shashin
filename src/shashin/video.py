@@ -13,17 +13,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from shashin.manifest import Manifest, Shot, Step, check_sources
+from shashin.manifest import Manifest, Shot, check_sources
 from shashin.publish import expected_file
 from shashin.server import serve
+from shashin.steps import run_steps
 from shashin.web import load_page
 
 MAX_SECONDS = 15
 MAX_BYTES = 2_000_000
-STEP_TIMEOUT_MS = 30_000
 MARKER_SETTLE_MS = 300
 LEAD_MS = 100
 TRAIL_MS = 300
@@ -117,45 +117,6 @@ def check_limits(mp4: Path, shot: Shot, ffmpeg: Path) -> None:
             f"Shot {shot.name}: the video is {length:.1f} seconds, over the "
             f"{MAX_SECONDS} seconds limit. Use fewer or shorter steps."
         )
-
-
-def run_steps(
-    page: Page, steps: Sequence[Step], timeout_ms: int = STEP_TIMEOUT_MS
-) -> None:
-    """Do the steps of a screencast in order.
-
-    Args:
-        page: A loaded page.
-        steps: `click` takes a CSS selector, `press` a key name, `scroll` a
-            distance in pixels, and `wait` a time in milliseconds.
-        timeout_ms: How long a click waits for its element.
-
-    Raises:
-        SystemExit: A step fails, for example a click selector that matches
-            no element, or a key name that Playwright does not know.
-    """
-    for step in steps:
-        try:
-            if step.action == "click":
-                page.locator(str(step.value)).click(timeout=timeout_ms)
-            elif step.action == "press":
-                page.keyboard.press(str(step.value))
-            elif step.action == "scroll":
-                page.evaluate("distance => window.scrollBy(0, distance)", step.value)
-            else:
-                page.wait_for_timeout(int(step.value))
-        except PlaywrightError as error:
-            hint = (
-                " Check that the selector matches exactly one element."
-                if step.action == "click"
-                else " Check the key name, for example Enter, not enter."
-                if step.action == "press"
-                else ""
-            )
-            raise SystemExit(
-                f"The {step.action} step {step.value!r} failed: "
-                f"{str(error).splitlines()[0]}.{hint}"
-            ) from error
 
 
 def _check_shots(manifest: Manifest, shots: Sequence[Shot]) -> None:

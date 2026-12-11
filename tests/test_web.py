@@ -15,6 +15,7 @@ from shashin.manifest import (
     Manifest,
     Scheme,
     Shot,
+    Step,
     Viewport,
 )
 from shashin.server import serve
@@ -60,6 +61,7 @@ def make_shot(
     target: str = "page",
     scheme: Scheme = "light",
     viewport: Viewport | None = None,
+    steps: tuple[Step, ...] = (),
 ) -> Shot:
     """Return a web shot with the defaults of the manifest reader."""
     default = DECK_VIEWPORT if kind == "revealjs" else PAGE_VIEWPORT
@@ -71,7 +73,7 @@ def make_shot(
         scheme=scheme,
         viewport=viewport or default,
         trim=None,
-        steps=(),
+        steps=steps,
     )
 
 
@@ -245,3 +247,57 @@ def test_a_kind_that_is_not_a_web_kind_is_rejected(
 
     with pytest.raises(SystemExit, match=r"clip.*video"):
         run(build, chromium, shot)
+
+
+TOGGLE = (Step("click", "#toggle"),)
+
+
+def test_still_is_taken_after_the_steps(build: Path, chromium: Path | None) -> None:
+    plain = make_shot("plain", source="steps.html", target="#box")
+    first = make_shot("first", source="steps.html", target="#box", steps=TOGGLE)
+    second = make_shot("second", source="steps.html", target="#box", steps=TOGGLE)
+
+    staging = run(build, chromium, plain, first, second)
+
+    with (
+        Image.open(staging / "plain.png") as before,
+        Image.open(staging / "first.png") as one,
+        Image.open(staging / "second.png") as two,
+    ):
+        assert before.convert("RGB").getpixel((50, 50)) == (255, 0, 0)
+        assert one.convert("RGB").getpixel((50, 50)) == (0, 0, 255)
+        assert one.tobytes() == two.tobytes()
+
+
+def test_step_selector_matching_nothing_fails(
+    build: Path, chromium: Path | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(web, "STEP_TIMEOUT_MS", 500)
+    shot = make_shot("nothing", source="steps.html", steps=(Step("click", "#missing"),))
+
+    with pytest.raises(SystemExit, match=r"nothing.*click step.*#missing"):
+        run(build, chromium, shot)
+
+    assert not (build.parent / "staging" / "nothing.png").exists()
+
+
+def test_deck_steps_run_after_the_slide(build: Path, chromium: Path | None) -> None:
+    without = make_shot("without", source="deck.html", kind="revealjs", target="#/1")
+    after = make_shot(
+        "after",
+        source="deck.html",
+        kind="revealjs",
+        target="#/1",
+        steps=(Step("press", "ArrowDown"),),
+    )
+    down = make_shot("down", source="deck.html", kind="revealjs", target="#/1/1")
+
+    staging = run(build, chromium, without, after, down)
+
+    with (
+        Image.open(staging / "without.png") as one,
+        Image.open(staging / "after.png") as two,
+        Image.open(staging / "down.png") as three,
+    ):
+        assert one.tobytes() != two.tobytes()
+        assert two.tobytes() == three.tobytes()

@@ -46,8 +46,8 @@ A `source` is relative to `build`, and it must not contain `..`.
 
 | Kind | `target` | Keys that only this kind accepts |
 | --- | --- | --- |
-| `html` | `page`, or a CSS selector. | `scheme`, `viewport`. |
-| `revealjs` | `page`, or a slide hash such as `#/1/2`. | `scheme`, `viewport`. |
+| `html` | `page`, or a CSS selector. | `scheme`, `viewport`, `steps`. |
+| `revealjs` | `page`, or a slide hash such as `#/1/2`. | `scheme`, `viewport`, `steps`. |
 | `typst` | A page number. | `trim`. |
 | `pdf` | A page number. | `trim`. |
 | `docx` | A page number. | `trim`. |
@@ -58,6 +58,21 @@ A `source` is relative to `build`, and it must not contain `..`.
 
 Shashin rejects a key on a kind that does not accept it.
 For example, a `typst` shot with a `scheme` fails with a message that names the shot.
+
+## Steps before a still
+
+An `html` or `revealjs` shot can have `steps`.
+Shashin does the steps in order, waits until the page has no running animation, and then takes the picture.
+For a deck, the steps start after the move to the slide of `target`.
+A `click` step whose selector matches nothing stops the run with the name of the shot.
+
+```yaml
+- name: menu-open
+  source: index.html
+  kind: html
+  steps:
+    - click: "#menu-toggle"
+```
 
 ## Trimming a page
 
