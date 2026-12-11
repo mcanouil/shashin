@@ -180,14 +180,32 @@ def test_rejects_scheme_on_typst(tmp_path: Path) -> None:
     assert "`scheme`" in message
 
 
-def test_rejects_steps_on_a_non_video_shot(tmp_path: Path) -> None:
+def test_rejects_steps_on_a_paged_shot(tmp_path: Path) -> None:
     message = fails(
         write(
             tmp_path,
-            "  - {name: page, source: a.html, kind: html, steps: [{wait: 10}]}\n",
+            "  - {name: cover, source: a.typ, kind: typst, steps: [{wait: 10}]}\n",
         )
     )
+    assert "cover" in message
     assert "`steps`" in message
+
+
+@pytest.mark.parametrize(
+    ("kind", "source"), [("html", "a.html"), ("revealjs", "a.html")]
+)
+def test_reads_steps_on_html_and_revealjs(
+    tmp_path: Path, kind: str, source: str
+) -> None:
+    manifest = read_manifest(
+        write(
+            tmp_path,
+            f"  - {{name: page, source: {source}, kind: {kind}, "
+            "steps: [{click: '#go'}, {press: Enter}]}\n",
+        )
+    )
+
+    assert manifest.shots[0].steps == (Step("click", "#go"), Step("press", "Enter"))
 
 
 def test_rejects_trim_on_html(tmp_path: Path) -> None:

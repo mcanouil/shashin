@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture steps</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #box { width: 200px; height: 100px; background: red; transition: background 300ms linear; }
+  #box.on { background: blue; }
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.body.classList.add("quarto-light");
+    document.getElementById("toggle").addEventListener("click", () => {
+      document.getElementById("box").classList.add("on");
+    });
+  });
+</script>
+</head>
+<body>
+<button id="toggle" type="button">Toggle</button>
+<div id="box"></div>
+</body>
+</html>

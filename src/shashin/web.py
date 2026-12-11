@@ -10,6 +10,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from shashin.manifest import Manifest, Shot
 from shashin.publish import expected_file
 from shashin.server import serve
+from shashin.steps import STEP_TIMEOUT_MS, run_steps, wait_for_settle
 
 PAGE_KINDS = ("html", "revealjs")
 READY_TIMEOUT_MS = 30_000
@@ -122,10 +123,21 @@ def _screenshot_element(page: Page, shot: Shot, out: Path) -> None:
     locator.screenshot(path=str(out))
 
 
+def _do_steps(page: Page, shot: Shot) -> None:
+    """Do the steps of a still, then wait for the page to stop moving."""
+    try:
+        run_steps(page, shot.steps, STEP_TIMEOUT_MS)
+        wait_for_settle(page)
+    except SystemExit as error:
+        raise SystemExit(f"Shot {shot.name} ({shot.source}): {error.code}") from error
+
+
 def _capture_page(page: Page, origin: str, shot: Shot, out: Path) -> None:
     load_page(page, origin, shot)
     if shot.kind == "revealjs" and shot.target != "page":
         _go_to_slide(page, shot)
+    if shot.steps:
+        _do_steps(page, shot)
     if shot.kind == "revealjs" or shot.target == "page":
         page.screenshot(path=str(out))
     else:
