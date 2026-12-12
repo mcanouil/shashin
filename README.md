@@ -41,7 +41,7 @@ uvx --from git+https://github.com/mcanouil/shashin@0.1.0 shashin capture shashin
 ```
 
 `check` reads the manifest and lists the tools that its shots need.
-`capture` writes one file for each shot into `output`, and records a digest of the inputs in `inputs.sha256`, so a stale image is easy to spot.
+`capture` writes one image or one video for each shot into `output`, with a `<name>.json` sidecar next to each video, and records a digest of the inputs in `inputs.sha256`, so a stale image is easy to spot.
 `compare` checks two folders of images pixel by pixel, and `digest --check` tells you whether the committed digest is still current.
 
 Shashin captures output that already exists.
