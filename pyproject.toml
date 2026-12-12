@@ -1,6 +1,6 @@
 [project]
 name = "shashin"
-version = "0.2.0"
+version = "0.3.0"
 description = "Capture rendered documents and pages as images and screencasts from one YAML manifest."
 authors = [
     { name = "Mickaël Canouil", email = "8896044+mcanouil@users.noreply.github.com" }
