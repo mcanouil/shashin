@@ -8,6 +8,7 @@ from shashin.digest import DIGEST_FILE, write_digest
 from shashin.manifest import Manifest, Shot
 
 MEDIA_SUFFIXES = (".png", ".mp4")
+SIDECAR_SUFFIX = ".json"
 
 
 def expected_file(shot: Shot) -> str:
@@ -17,7 +18,7 @@ def expected_file(shot: Shot) -> str:
 
 def sidecar_file(shot: Shot) -> str:
     """Return the file name of the JSON sidecar of a video: `<name>.json`."""
-    return f"{shot.name}.json"
+    return f"{shot.name}{SIDECAR_SUFFIX}"
 
 
 def shot_files(shot: Shot) -> tuple[str, ...]:
@@ -43,9 +44,9 @@ def unlisted_media(manifest: Manifest) -> list[str]:
         if file.is_file() and file.suffix in MEDIA_SUFFIXES and file.name not in named
     ]
     sidecars = [
-        file.with_suffix(".json")
+        file.with_suffix(SIDECAR_SUFFIX)
         for file in media
-        if file.suffix == ".mp4" and file.with_suffix(".json").is_file()
+        if file.suffix == ".mp4" and file.with_suffix(SIDECAR_SUFFIX).is_file()
     ]
     return sorted(file.name for file in media + sidecars)
 

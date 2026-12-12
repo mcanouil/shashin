@@ -17,7 +17,7 @@ from PIL import Image
 from playwright.sync_api import Browser, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from shashin.manifest import Manifest, Shot, check_sources
+from shashin.manifest import TEXT_FIELDS, Manifest, Shot, check_sources
 from shashin.publish import expected_file, sidecar_file
 from shashin.server import serve
 from shashin.steps import run_steps
@@ -134,12 +134,11 @@ def write_sidecar(path: Path, shot: Shot, seconds: float) -> None:
         seconds: The length of the video, written as `duration` and rounded to
             the hundredth of a second, as `ffmpeg` prints it.
     """
-    fields = {
-        "aria-label": shot.aria_label,
-        "description": shot.description,
-        "transcript": shot.transcript,
+    data: dict[str, str | float] = {
+        key: value
+        for key, attribute in TEXT_FIELDS.items()
+        if (value := getattr(shot, attribute)) is not None
     }
-    data = {key: value for key, value in fields.items() if value is not None}
     data["duration"] = round(seconds, 2)
     path.write_text(
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

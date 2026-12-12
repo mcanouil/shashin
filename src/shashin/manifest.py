@@ -20,7 +20,11 @@ WEB_KINDS: tuple[Kind, ...] = ("html", "revealjs", "video")
 PAGED_KINDS: tuple[Kind, ...] = ("typst", "pdf", "docx", "pptx")
 TRIM_KEYS = ("margin", "header", "footer")
 VIEWPORT_KEYS = ("width", "height")
-TEXT_KEYS = ("aria-label", "description", "transcript")
+TEXT_FIELDS = {
+    "aria-label": "aria_label",
+    "description": "description",
+    "transcript": "transcript",
+}
 
 
 @dataclass(frozen=True)
@@ -360,7 +364,7 @@ def _read_shot(entry: Any, where: str) -> Shot:
         ("viewport", WEB_KINDS),
         ("trim", PAGED_KINDS),
         ("steps", WEB_KINDS),
-        *((key, ("video",)) for key in TEXT_KEYS),
+        *((key, ("video",)) for key in TEXT_FIELDS),
     ):
         if key in entry and kind not in kinds:
             raise SystemExit(
@@ -380,22 +384,12 @@ def _read_shot(entry: Any, where: str) -> Shot:
         viewport = _viewport(entry, kind, where)
     trim = _trim(entry, where) if kind in PAGED_KINDS else None
     steps = _steps(entry, where) if kind in WEB_KINDS else ()
-    aria_label, description, transcript = (
-        _text(entry, key, where) if key in entry else None for key in TEXT_KEYS
-    )
-    return Shot(
-        name,
-        source,
-        kind,
-        target,
-        scheme,
-        viewport,
-        trim,
-        steps,
-        aria_label,
-        description,
-        transcript,
-    )
+    text = {
+        attribute: _text(entry, key, where)
+        for key, attribute in TEXT_FIELDS.items()
+        if key in entry
+    }
+    return Shot(name, source, kind, target, scheme, viewport, trim, steps, **text)
 
 
 def _target(entry: dict[str, Any], kind: Kind, where: str) -> str:
