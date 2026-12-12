@@ -16,7 +16,7 @@ Every path is relative to the folder of the manifest.
 | `base-path` | The URL prefix under which the build folder is served, for example `/my-site`. The default is empty. |
 | `fonts` | The font folders or globs for Typst pages, relative to the manifest folder. The default is empty. |
 | `inputs` | The files and folders, relative to the manifest folder and inside `root`, whose git-tracked files make the input digest. The manifest file is always part of the digest. The default is empty. |
-| `shots` | The list of shots. Each shot makes one file. |
+| `shots` | The list of shots. Each shot makes one image or one video. A video also makes its sidecar `<name>.json`. |
 | `shots.name` | The file name of the shot, with no extension, so no dot and no slash. It is required and unique, ignoring case. |
 | `shots.source` | The rendered file, relative to `build`. It is required. |
 | `shots.kind` | One of `html`, `revealjs`, `typst`, `pdf`, `docx`, `pptx` or `video`. It is required. |

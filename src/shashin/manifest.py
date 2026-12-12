@@ -138,7 +138,13 @@ FIELDS: tuple[tuple[str, str], ...] = (
             "part of the digest. The default is empty."
         ),
     ),
-    ("shots", "The list of shots. Each shot makes one file."),
+    (
+        "shots",
+        (
+            "The list of shots. Each shot makes one image or one video. "
+            "A video also makes its sidecar `<name>.json`."
+        ),
+    ),
     (
         "shots.name",
         (
