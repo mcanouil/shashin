@@ -20,6 +20,11 @@ WEB_KINDS: tuple[Kind, ...] = ("html", "revealjs", "video")
 PAGED_KINDS: tuple[Kind, ...] = ("typst", "pdf", "docx", "pptx")
 TRIM_KEYS = ("margin", "header", "footer")
 VIEWPORT_KEYS = ("width", "height")
+TEXT_FIELDS = {
+    "aria-label": "aria_label",
+    "description": "description",
+    "transcript": "transcript",
+}
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,8 @@ class Shot:
     for `revealjs`, a page number as text for the paged kinds, and `page` for
     `video`.
     `scheme` and `viewport` are `None` for the paged kinds.
+    `aria_label`, `description` and `transcript` are the text alternative of a
+    `video`, and `None` when the manifest does not give them.
     """
 
     name: str
@@ -79,6 +86,9 @@ class Shot:
     viewport: Viewport | None
     trim: Trim | None
     steps: tuple[Step, ...]
+    aria_label: str | None = None
+    description: str | None = None
+    transcript: str | None = None
 
 
 @dataclass(frozen=True)
@@ -105,7 +115,13 @@ FIELDS: tuple[tuple[str, str], ...] = (
         ),
     ),
     ("build", "The folder of the rendered files. It is required."),
-    ("output", "The folder that receives the images and the videos. It is required."),
+    (
+        "output",
+        (
+            "The folder that receives the images, the videos and their sidecars. "
+            "It is required."
+        ),
+    ),
     (
         "base-path",
         (
@@ -128,7 +144,13 @@ FIELDS: tuple[tuple[str, str], ...] = (
             "part of the digest. The default is empty."
         ),
     ),
-    ("shots", "The list of shots. Each shot makes one file."),
+    (
+        "shots",
+        (
+            "The list of shots. Each shot makes one image or one video. "
+            "A video also makes its sidecar `<name>.json`."
+        ),
+    ),
     (
         "shots.name",
         (
@@ -186,6 +208,30 @@ FIELDS: tuple[tuple[str, str], ...] = (
             "moving. Each item has one key: "
             "`click: <selector>`, `press: <key>`, `scroll: <pixels>` or "
             "`wait: <milliseconds>`. The default is no action."
+        ),
+    ),
+    (
+        "shots.aria-label",
+        (
+            "The short text alternative of a `video`, for `video` only. "
+            "It goes into the sidecar `<name>.json` next to the MP4. "
+            "The default is none."
+        ),
+    ),
+    (
+        "shots.description",
+        (
+            "The long description of a `video`, for `video` only. "
+            "It goes into the sidecar `<name>.json`. The default is none."
+        ),
+    ),
+    (
+        "shots.transcript",
+        (
+            "The transcript of a `video`, as text or as the path of a file, for "
+            "`video` only. It goes into the sidecar `<name>.json` as written: "
+            "shashin does not read the file, so write the path as the page that "
+            "shows the video expects it. The default is none."
         ),
     ),
 )
@@ -331,6 +377,7 @@ def _read_shot(entry: Any, where: str) -> Shot:
         ("viewport", WEB_KINDS),
         ("trim", PAGED_KINDS),
         ("steps", WEB_KINDS),
+        *((key, ("video",)) for key in TEXT_FIELDS),
     ):
         if key in entry and kind not in kinds:
             raise SystemExit(
@@ -350,7 +397,12 @@ def _read_shot(entry: Any, where: str) -> Shot:
         viewport = _viewport(entry, kind, where)
     trim = _trim(entry, where) if kind in PAGED_KINDS else None
     steps = _steps(entry, where) if kind in WEB_KINDS else ()
-    return Shot(name, source, kind, target, scheme, viewport, trim, steps)
+    text = {
+        attribute: _text(entry, key, where)
+        for key, attribute in TEXT_FIELDS.items()
+        if key in entry
+    }
+    return Shot(name, source, kind, target, scheme, viewport, trim, steps, **text)
 
 
 def _target(entry: dict[str, Any], kind: Kind, where: str) -> str:

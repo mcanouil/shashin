@@ -208,6 +208,43 @@ def test_reads_steps_on_html_and_revealjs(
     assert manifest.shots[0].steps == (Step("click", "#go"), Step("press", "Enter"))
 
 
+def test_reads_the_text_alternative_of_a_video(tmp_path: Path) -> None:
+    manifest = read_manifest(
+        write(
+            tmp_path,
+            "  - name: clip\n"
+            "    source: a.html\n"
+            "    kind: video\n"
+            "    aria-label: ' The menu opens. '\n"
+            "    description: The menu slides in from the left.\n"
+            "    transcript: No speech.\n",
+        )
+    )
+
+    shot = manifest.shots[0]
+    assert shot.aria_label == "The menu opens."
+    assert shot.description == "The menu slides in from the left."
+    assert shot.transcript == "No speech."
+
+
+def test_text_alternative_is_optional(tmp_path: Path) -> None:
+    manifest = read_manifest(
+        write(tmp_path, "  - {name: clip, source: a.html, kind: video}\n")
+    )
+
+    shot = manifest.shots[0]
+    assert (shot.aria_label, shot.description, shot.transcript) == (None, None, None)
+
+
+@pytest.mark.parametrize("key", ["aria-label", "description", "transcript"])
+def test_rejects_text_alternative_on_a_still(tmp_path: Path, key: str) -> None:
+    message = fails(
+        write(tmp_path, f"  - {{name: page, source: a.html, kind: html, {key}: Hi}}\n")
+    )
+    assert "page" in message
+    assert f"`{key}`" in message
+
+
 def test_rejects_trim_on_html(tmp_path: Path) -> None:
     message = fails(
         write(tmp_path, "  - {name: page, source: a.html, kind: html, trim: true}\n")
@@ -222,6 +259,8 @@ def test_rejects_trim_on_html(tmp_path: Path) -> None:
         ("{name: page, source: '', kind: html}", "source"),
         ("{name: page, source: a.html, kind: html, target: ''}", "target"),
         ("{name: page, source: a.html}", "kind"),
+        ("{name: page, source: a.html, kind: video, aria-label: ' '}", "aria-label"),
+        ("{name: page, source: a.html, kind: video, transcript: 3}", "transcript"),
     ],
 )
 def test_rejects_empty_field(tmp_path: Path, shot: str, field: str) -> None:
@@ -363,6 +402,9 @@ def test_fields_describe_every_key() -> None:
         "viewport",
         "trim",
         "steps",
+        "aria-label",
+        "description",
+        "transcript",
     ):
         assert f"shots.{key}" in names
     assert all(description.endswith(".") for _, description in FIELDS)

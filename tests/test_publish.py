@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from shashin.manifest import Manifest, Shot, read_manifest
-from shashin.publish import expected_file, publish
+from shashin.publish import expected_file, publish, shot_files
 
 MANIFEST = (
     "version: 1\nbuild: _site\noutput: images\nshots:\n"
@@ -23,17 +23,27 @@ def manifest(tmp_path: Path) -> Manifest:
 
 
 def stage(tmp_path: Path, shots: tuple[Shot, ...]) -> Path:
-    """Make a staging folder with one file for each shot."""
+    """Make a staging folder with the files of each shot."""
     staging = tmp_path / "staging"
     staging.mkdir()
     for shot in shots:
-        (staging / expected_file(shot)).write_bytes(b"new")
+        for name in shot_files(shot):
+            (staging / name).write_bytes(b"new")
     return staging
 
 
 def test_expected_file_uses_the_kind(manifest: Manifest) -> None:
     """An image is a PNG and a video is an MP4."""
     assert [expected_file(s) for s in manifest.shots] == ["a.png", "b.png", "v.mp4"]
+
+
+def test_a_video_has_a_sidecar(manifest: Manifest) -> None:
+    """A video shot makes an MP4 and a JSON sidecar; a still makes one PNG."""
+    assert [shot_files(s) for s in manifest.shots] == [
+        ("a.png",),
+        ("b.png",),
+        ("v.mp4", "v.json"),
+    ]
 
 
 def test_publish_only_run_keeps_digest_and_orphans(
@@ -72,13 +82,17 @@ def test_publish_full_run_removes_orphans(manifest: Manifest, tmp_path: Path) ->
     (output / "inputs.sha256").write_text("old\n", encoding="utf-8")
     (output / "orphan.png").write_bytes(b"old")
     (output / "gone.mp4").write_bytes(b"old")
+    (output / "gone.json").write_bytes(b"old")
+    (output / "data.json").write_text("{}", encoding="utf-8")
     (output / "notes.txt").write_text("keep", encoding="utf-8")
     publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
     assert sorted(p.name for p in output.iterdir()) == [
         "a.png",
         "b.png",
+        "data.json",
         "inputs.sha256",
         "notes.txt",
+        "v.json",
         "v.mp4",
     ]
     assert (output / "inputs.sha256").read_text(encoding="utf-8") == "abc\n"
@@ -127,3 +141,20 @@ def test_full_run_ignores_a_folder_named_like_media(
     (manifest.output / "x.png").mkdir()
     publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, "abc")
     assert (manifest.output / "x.png").is_dir()
+
+
+def test_publish_fails_on_a_missing_sidecar(manifest: Manifest, tmp_path: Path) -> None:
+    """A video without its sidecar in staging stops the run."""
+    staging = stage(tmp_path, manifest.shots)
+    (staging / "v.json").unlink()
+    with pytest.raises(SystemExit, match="v"):
+        publish(staging, manifest, manifest.shots, None)
+    assert not (manifest.output / "v.mp4").exists()
+
+
+def test_publish_counts_the_sidecar_as_a_file(
+    manifest: Manifest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The summary line counts every file that lands in the output folder."""
+    publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, None)
+    assert "4 files in" in capsys.readouterr().out
