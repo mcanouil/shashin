@@ -114,5 +114,5 @@ def publish(
         else:
             warn_before_owning(manifest, unlisted)
         write_digest(output, digest)
-    count = len(shots)
+    count = sum(len(shot_files(shot)) for shot in shots)
     print(f"[shashin] {count} file{'' if count == 1 else 's'} in {output}")

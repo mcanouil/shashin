@@ -150,3 +150,11 @@ def test_publish_fails_on_a_missing_sidecar(manifest: Manifest, tmp_path: Path) 
     with pytest.raises(SystemExit, match="v"):
         publish(staging, manifest, manifest.shots, None)
     assert not (manifest.output / "v.mp4").exists()
+
+
+def test_publish_counts_the_sidecar_as_a_file(
+    manifest: Manifest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The summary line counts every file that lands in the output folder."""
+    publish(stage(tmp_path, manifest.shots), manifest, manifest.shots, None)
+    assert "4 files in" in capsys.readouterr().out

@@ -12,7 +12,7 @@ Every path is relative to the folder of the manifest.
 | `version` | The version of the manifest format. It must be 1. |
 | `root` | The repository root, from which the digest names the input files. The default is the manifest folder. |
 | `build` | The folder of the rendered files. It is required. |
-| `output` | The folder that receives the images and the videos. It is required. |
+| `output` | The folder that receives the images, the videos and their sidecars. It is required. |
 | `base-path` | The URL prefix under which the build folder is served, for example `/my-site`. The default is empty. |
 | `fonts` | The font folders or globs for Typst pages, relative to the manifest folder. The default is empty. |
 | `inputs` | The files and folders, relative to the manifest folder and inside `root`, whose git-tracked files make the input digest. The manifest file is always part of the digest. The default is empty. |
@@ -27,6 +27,6 @@ Every path is relative to the folder of the manifest.
 | `shots.steps` | The actions of an `html`, `revealjs` or `video` shot, in order. A still is taken after the last action, once the page stops moving. Each item has one key: `click: <selector>`, `press: <key>`, `scroll: <pixels>` or `wait: <milliseconds>`. The default is no action. |
 | `shots.aria-label` | The short text alternative of a `video`, for `video` only. It goes into the sidecar `<name>.json` next to the MP4. The default is none. |
 | `shots.description` | The long description of a `video`, for `video` only. It goes into the sidecar `<name>.json`. The default is none. |
-| `shots.transcript` | The transcript of a `video`, as text or as the path of a file, for `video` only. It goes into the sidecar `<name>.json` as written. The default is none. |
+| `shots.transcript` | The transcript of a `video`, as text or as the path of a file, for `video` only. It goes into the sidecar `<name>.json` as written: shashin does not read the file, so write the path as the page that shows the video expects it. The default is none. |
 
 : Manifest keys. {.striped .hover tbl-colwidths="[22,78]"}

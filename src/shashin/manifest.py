@@ -115,7 +115,13 @@ FIELDS: tuple[tuple[str, str], ...] = (
         ),
     ),
     ("build", "The folder of the rendered files. It is required."),
-    ("output", "The folder that receives the images and the videos. It is required."),
+    (
+        "output",
+        (
+            "The folder that receives the images, the videos and their sidecars. "
+            "It is required."
+        ),
+    ),
     (
         "base-path",
         (
@@ -223,8 +229,9 @@ FIELDS: tuple[tuple[str, str], ...] = (
         "shots.transcript",
         (
             "The transcript of a `video`, as text or as the path of a file, for "
-            "`video` only. It goes into the sidecar `<name>.json` as written. "
-            "The default is none."
+            "`video` only. It goes into the sidecar `<name>.json` as written: "
+            "shashin does not read the file, so write the path as the page that "
+            "shows the video expects it. The default is none."
         ),
     ),
 )
