@@ -29,8 +29,10 @@ base-path: /my-site
 
 ## The shots
 
-Each shot makes one file.
+Each shot makes one image or one video.
 The file is `<name>.png`, or `<name>.mp4` for a video.
+A video also makes the sidecar file `<name>.json`.
+The sidecar holds the text alternative of the video and its length in seconds as `duration`.
 
 ```yaml
 shots:
@@ -52,7 +54,7 @@ A `source` is relative to `build`, and it must not contain `..`.
 | `pdf` | A page number. | `trim`. |
 | `docx` | A page number. | `trim`. |
 | `pptx` | A page number. | `trim`. |
-| `video` | `page`. | `scheme`, `viewport`, `steps`. |
+| `video` | `page`. | `scheme`, `viewport`, `steps`, `aria-label`, `description`, `transcript`. |
 
 : Targets and keys of each kind. {.striped .hover tbl-colwidths="[15,40,45]"}
 
@@ -99,6 +101,7 @@ inputs:
 ```
 
 The manifest file itself is always part of the digest, so a change to it needs a new capture.
+This covers the text of the sidecar files too, because it comes from the manifest.
 Untracked and ignored files under `inputs` never count, so the rendered site does not change the digest.
 In CI, run `shashin digest shashin.yml --check`.
 It exits with code 1 when an input changed and the images were not captured again.
@@ -113,7 +116,7 @@ It exits with code 1 when an input changed and the images were not captured agai
 `--only` captures the named shots and leaves everything else alone.
 
 An output folder that holds `inputs.sha256` belongs to Shashin.
-A full run removes the images and the videos in it that no shot names.
+A full run removes the images and the videos in it that no shot names, and the sidecar of each such video.
 The first full run in a folder that has no `inputs.sha256` keeps them and prints a warning.
 
 `shashin digest` prints the same warning on its first run in a folder that has no `inputs.sha256`.

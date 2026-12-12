@@ -5,6 +5,7 @@ encoder.
 The system `ffmpeg` converts each recording to MP4.
 """
 
+import json
 import re
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ from playwright.sync_api import Browser, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from shashin.manifest import Manifest, Shot, check_sources
-from shashin.publish import expected_file
+from shashin.publish import expected_file, sidecar_file
 from shashin.server import serve
 from shashin.steps import run_steps
 from shashin.web import load_page
@@ -99,8 +100,11 @@ def duration(mp4: Path, ffmpeg: Path) -> float:
     return parse_duration(banner)
 
 
-def check_limits(mp4: Path, shot: Shot, ffmpeg: Path) -> None:
+def check_limits(mp4: Path, shot: Shot, ffmpeg: Path) -> float:
     """Stop when a video is over 2 MB or over 15 seconds.
+
+    Returns:
+        The length of the video in seconds.
 
     Raises:
         SystemExit: A limit is passed. The message names the shot and the value.
@@ -117,6 +121,29 @@ def check_limits(mp4: Path, shot: Shot, ffmpeg: Path) -> None:
             f"Shot {shot.name}: the video is {length:.1f} seconds, over the "
             f"{MAX_SECONDS} seconds limit. Use fewer or shorter steps."
         )
+    return length
+
+
+def write_sidecar(path: Path, shot: Shot, seconds: float) -> None:
+    """Write the JSON sidecar of a video: its text alternative and its length.
+
+    Args:
+        path: The sidecar file, `<name>.json` next to the MP4.
+        shot: The video shot, whose `aria_label`, `description` and
+            `transcript` are written when the manifest gives them.
+        seconds: The length of the video, written as `duration` and rounded to
+            the hundredth of a second, as `ffmpeg` prints it.
+    """
+    fields = {
+        "aria-label": shot.aria_label,
+        "description": shot.description,
+        "transcript": shot.transcript,
+    }
+    data = {key: value for key, value in fields.items() if value is not None}
+    data["duration"] = round(seconds, 2)
+    path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
 
 def _check_shots(manifest: Manifest, shots: Sequence[Shot]) -> None:
@@ -267,7 +294,8 @@ def capture_video(
         manifest: The manifest, whose build folder holds the rendered files.
         shots: The shots to record.
         browser: The browser path, or `None` for the Playwright download.
-        staging: The folder that receives `<name>.mp4` for each shot.
+        staging: The folder that receives `<name>.mp4` and its sidecar
+            `<name>.json` for each shot.
 
     Raises:
         SystemExit: `ffmpeg` is missing, a source is missing, a step fails, or
@@ -288,7 +316,8 @@ def capture_video(
                 offset = _start_of_steps(webm, ffmpeg, shot, Path(scratch))
                 mp4 = staging / expected_file(shot)
                 _convert(webm, mp4, offset, ffmpeg, shot)
-                check_limits(mp4, shot, ffmpeg)
+                seconds = check_limits(mp4, shot, ffmpeg)
+                write_sidecar(staging / sidecar_file(shot), shot, seconds)
                 print(f"[shashin] {expected_file(shot)}")
         finally:
             chromium.close()

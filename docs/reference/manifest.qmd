@@ -25,5 +25,8 @@ Every path is relative to the folder of the manifest.
 | `shots.viewport` | The browser window as `{width, height}` in pixels, for `html`, `revealjs` and `video` only. The default is 1440x900, or 1280x720 for `revealjs`. |
 | `shots.trim` | `true`, or `{margin, header, footer}` in pixels, to crop the page to its content, for `typst`, `pdf`, `docx` and `pptx` only. `true` keeps a margin of 24 and no header or footer band. The default is no crop. |
 | `shots.steps` | The actions of an `html`, `revealjs` or `video` shot, in order. A still is taken after the last action, once the page stops moving. Each item has one key: `click: <selector>`, `press: <key>`, `scroll: <pixels>` or `wait: <milliseconds>`. The default is no action. |
+| `shots.aria-label` | The short text alternative of a `video`, for `video` only. It goes into the sidecar `<name>.json` next to the MP4. The default is none. |
+| `shots.description` | The long description of a `video`, for `video` only. It goes into the sidecar `<name>.json`. The default is none. |
+| `shots.transcript` | The transcript of a `video`, as text or as the path of a file, for `video` only. It goes into the sidecar `<name>.json` as written. The default is none. |
 
 : Manifest keys. {.striped .hover tbl-colwidths="[22,78]"}

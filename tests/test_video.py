@@ -1,8 +1,10 @@
 """Tests for the screencast capture."""
 
+import json
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -54,6 +56,16 @@ def make_shot(steps: tuple[Step, ...], name: str = "demo") -> Shot:
     return Shot(name, "video.html", "video", "page", "light", VIEWPORT, None, steps)
 
 
+def make_described_shot(steps: tuple[Step, ...]) -> Shot:
+    """Return a video shot with a text alternative."""
+    return replace(
+        make_shot(steps),
+        aria_label="The panel opens.",
+        description="A click on the button opens the panel, then the page scrolls.",
+        transcript="No speech.",
+    )
+
+
 STEPS = (
     Step("click", "#toggle"),
     Step("wait", 300),
@@ -71,7 +83,7 @@ def recorded(
     build = root / "build"
     shutil.copytree(SITE, build)
     staging = root / "staging"
-    shot = make_shot(STEPS)
+    shot = make_described_shot(STEPS)
     video.capture_video(make_manifest(build), [shot], chromium, staging)
     return staging / "demo.mp4"
 
@@ -328,3 +340,34 @@ def test_capture_video_checks_the_source_first(tmp_path: Path, ffmpeg: Path) -> 
         video.capture_video(
             make_manifest(build), [make_shot(STEPS)], None, tmp_path / "s"
         )
+
+
+def test_sidecar_holds_the_text_alternative_and_the_duration(tmp_path: Path) -> None:
+    video.write_sidecar(tmp_path / "demo.json", make_described_shot(STEPS), 3.456)
+
+    assert json.loads((tmp_path / "demo.json").read_text(encoding="utf-8")) == {
+        "aria-label": "The panel opens.",
+        "description": "A click on the button opens the panel, then the page scrolls.",
+        "transcript": "No speech.",
+        "duration": 3.46,
+    }
+
+
+def test_sidecar_without_text_holds_only_the_duration(tmp_path: Path) -> None:
+    video.write_sidecar(tmp_path / "demo.json", make_shot(STEPS), 2.0)
+
+    assert json.loads((tmp_path / "demo.json").read_text(encoding="utf-8")) == {
+        "duration": 2.0
+    }
+
+
+def test_capture_video_writes_the_sidecar_next_to_the_video(
+    recorded: Path, ffmpeg: Path
+) -> None:
+    sidecar = json.loads(recorded.with_suffix(".json").read_text(encoding="utf-8"))
+
+    assert sidecar["aria-label"] == "The panel opens."
+    assert sidecar["transcript"] == "No speech."
+    assert sidecar["duration"] == pytest.approx(
+        video.duration(recorded, ffmpeg), abs=0.01
+    )

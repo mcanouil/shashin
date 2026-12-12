@@ -79,13 +79,27 @@ LibreOffice converts the document to PDF in a Docker container first.
 `video` records a screencast of a page.
 Its `steps` run in order: `click`, `press`, `scroll` and `wait`.
 The file is `navbar-menu.mp4`, under 15 seconds and 2 MB.
+Next to it, `navbar-menu.json` holds the text alternative and the length of the video.
 
 ```yaml
 - name: navbar-menu
   source: get-started.html
   kind: video
+  aria-label: The navigation menu opens and closes.
+  description: A click on the menu button opens the menu, and the Escape key closes it.
   steps:
     - wait: 500
     - click: "#navbar-toggle"
     - press: Escape
 ```
+
+```{.json filename="navbar-menu.json"}
+{
+  "aria-label": "The navigation menu opens and closes.",
+  "description": "A click on the menu button opens the menu, and the Escape key closes it.",
+  "duration": 1.84
+}
+```
+
+`aria-label`, `description` and `transcript` are optional.
+A video with none of them gets a sidecar with `duration` only.
