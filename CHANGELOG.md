@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## 0.4.0 (2026-12-17)
+
 - feat: Add a Claude Code plugin with a `shashin` skill.
 
 ## 0.3.0 (2026-12-12)

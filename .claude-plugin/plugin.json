@@ -1,6 +1,6 @@
 {
   "name": "shashin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Capture screenshots of rendered output with shashin, from a YAML manifest, and keep the committed images in step with their sources.",
   "author": { "name": "Mickaël Canouil" },
   "homepage": "https://m.canouil.dev/shashin/",
