@@ -1,0 +1,12 @@
+{
+  "name": "shashin",
+  "owner": { "name": "Mickaël Canouil" },
+  "description": "Capture screenshots of rendered output with shashin.",
+  "plugins": [
+    {
+      "name": "shashin",
+      "source": "./",
+      "description": "Capture screenshots of rendered output with shashin, from a YAML manifest, and keep the committed images in step with their sources."
+    }
+  ]
+}

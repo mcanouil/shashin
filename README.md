@@ -48,6 +48,16 @@ Shashin captures output that already exists.
 It never renders a site and never installs a tool, so render first, then capture.
 Pin the tag in your capture script, so that every run uses the same version.
 
+## Claude Code plugin
+
+The repository is also a Claude Code plugin.
+It adds the `shashin` skill, which holds the rules for writing a manifest and a capture script, keeping the digest current, and attaching a screenshot to a pull request.
+
+```bash
+claude plugin marketplace add mcanouil/shashin
+claude plugin install shashin@shashin
+```
+
 ## Dependencies
 
 Each kind of shot needs one tool, and `shashin check` names the ones that your manifest needs:

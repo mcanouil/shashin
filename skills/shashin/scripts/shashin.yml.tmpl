@@ -1,0 +1,14 @@
+version: 1
+root: ..
+build: _samples
+output: assets/gallery
+base-path: "@BASE_PATH@"
+inputs:
+  - _samples
+  - _scripts/capture.sh
+  - _scripts/render-samples.sh
+shots:
+  - name: sample-html-light
+    source: _output/sample.html
+    kind: html
+    viewport: {width: 1280, height: 800}
