@@ -1,0 +1,10 @@
+{
+  "name": "shashin",
+  "version": "0.3.0",
+  "description": "Capture screenshots of rendered output with shashin, from a YAML manifest, and keep the committed images in step with their sources.",
+  "author": { "name": "Mickaël Canouil" },
+  "homepage": "https://m.canouil.dev/shashin/",
+  "repository": "https://github.com/mcanouil/shashin",
+  "license": "MIT",
+  "keywords": ["screenshot", "documentation", "quarto", "typst", "revealjs"]
+}

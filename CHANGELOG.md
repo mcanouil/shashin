@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- feat: Add a Claude Code plugin with a `shashin` skill.
+
 ## 0.3.0 (2026-12-12)
 
 - feat: Write a JSON sidecar next to each video, with its length and the optional `aria-label`, `description` and `transcript` of the shot.

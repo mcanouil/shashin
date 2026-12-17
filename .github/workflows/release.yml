@@ -69,6 +69,10 @@ jobs:
             - file: pyproject.toml
               pattern: '^version = "{version}"$'
               source: true
+            - file: .claude-plugin/plugin.json
+              pattern: '^  "version": "{version}",$'
+            - file: skills/shashin/scripts/pin
+              pattern: '^{version}$'
           after-bump: uv lock
           token: ${{ steps.token.outputs.token }}
 
